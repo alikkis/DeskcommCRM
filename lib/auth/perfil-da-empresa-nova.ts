@@ -110,6 +110,7 @@ const MOEDA_DO_PAIS: Record<string, MoedaServida> = {
   ES: "EUR",
   IT: "EUR",
   PE: "PEN",
+  UA: "UAH",
 };
 
 /** `es-MX` → `MX`. Só a PRIMEIRA etiqueta com região, na ordem do navegador. */
