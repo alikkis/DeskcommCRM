@@ -37,7 +37,8 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { MENSAGEM_DE_CNPJ_INVALIDO, normalizeCnpj } from "@/lib/crm-b2b/normalize";
+import { conferirNumeroDaEmpresa } from "@/lib/crm-b2b/numero-da-empresa";
+import { perfilDaOrganizacao, perfilDoPais, type PerfilDoPais } from "@/lib/legal/perfil-do-pais";
 import { applyMapping, type MappingField, type SheetMatrix } from "@/lib/crm-b2b/spreadsheet";
 import { contatosDonosDosExtras } from "@/lib/channels/contato-por-telefone";
 import { BYTES_DE_VALORES_POR_LOTE, buscaEmLotes } from "@/lib/supabase/em-lotes";
@@ -134,6 +135,7 @@ function assinaturaDaLinha(m: Record<MappingField, string>, celular: string | nu
 export function classificarLinhas(
   linhas: readonly LinhaParaClassificar[],
   existentes: ExistentesNaBase,
+  perfil: PerfilDoPais = perfilDoPais(null),
 ): LinhaClassificada[] {
   const donaDoCelular = new Map<string, number>(); // chave → índice da 1ª linha
   const donaDoEmail = new Map<string, number>();
@@ -144,7 +146,8 @@ export function classificarLinhas(
   linhas.forEach((linha, idx) => {
     const { rowNumber, mapped } = linha;
     const celular = mapped.phone ? normalizePhoneBR(mapped.phone) : null;
-    const cnpj = mapped.cnpj ? normalizeCnpj(mapped.cnpj) : null;
+    const conferido = mapped.cnpj ? conferirNumeroDaEmpresa(perfil, null, mapped.cnpj) : null;
+    const cnpj = conferido?.ok ? conferido.normalizado : null;
     const descartar = (
       status: StatusDaLinha,
       motivo: string,
@@ -162,7 +165,7 @@ export function classificarLinhas(
     };
 
     // ── Linhas que nem chegam à comparação ───────────────────────────────────
-    if (mapped.cnpj.trim() && !cnpj) return descartar("invalida", MENSAGEM_DE_CNPJ_INVALIDO, undefined, "cnpj");
+    if (conferido && !conferido.ok) return descartar("invalida", conferido.mensagem, undefined, "cnpj");
     if (mapped.phone.trim() && !celular) return descartar("invalida", "Telefone inválido.", undefined, "telefone");
     const algumaCoisa = Object.values(mapped).some((v) => v.trim() !== "");
     if (!algumaCoisa) {
@@ -337,6 +340,7 @@ export async function carregarExistentes(
   supabase: SB,
   organizationId: string,
   linhas: readonly LinhaParaClassificar[],
+  perfil: PerfilDoPais = perfilDoPais(null),
 ): Promise<ExistentesNaBase> {
   const existentes: ExistentesNaBase = {
     contatosPorCelular: new Map(),
@@ -356,8 +360,8 @@ export async function carregarExistentes(
       emails.add(email);
       emails.add(mapped.email.trim());
     }
-    const cnpj = mapped.cnpj ? normalizeCnpj(mapped.cnpj) : null;
-    if (cnpj) cnpjs.add(cnpj);
+    const conferido = mapped.cnpj ? conferirNumeroDaEmpresa(perfil, null, mapped.cnpj) : null;
+    if (conferido?.ok) cnpjs.add(conferido.normalizado);
   }
 
   // Celular principal — todas as variações do número brasileiro.
@@ -481,6 +485,7 @@ export async function previaDaImportacao(
   },
 ): Promise<LinhaClassificada[]> {
   const linhas = linhasDaPlanilha(opts.sheet, opts.mapping);
-  const existentes = await carregarExistentes(supabase, opts.organizationId, linhas);
-  return classificarLinhas(linhas, existentes);
+  const perfil = await perfilDaOrganizacao(supabase, opts.organizationId);
+  const existentes = await carregarExistentes(supabase, opts.organizationId, linhas, perfil);
+  return classificarLinhas(linhas, existentes, perfil);
 }

@@ -67,6 +67,7 @@ export const FUSOS_OFERECIDOS: { codigo: string; rotulo: string }[] = [
   // do dia e do relatório diário seria cortado na meia-noite de outro fuso — e o
   // Líbano tem horário de verão, que nenhum deslocamento fixo acompanha.
   { codigo: "Asia/Beirut", rotulo: "Beirute (Líbano)" },
+  { codigo: "Europe/Kyiv", rotulo: "Kyiv (Ucrânia)" },
   { codigo: "UTC", rotulo: "UTC" },
 ];
 
