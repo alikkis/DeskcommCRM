@@ -208,9 +208,9 @@ export function TenantForm({ initial, onSave, onSaved }: Props) {
               </p>
             )}
             {/* Quem responde pelo documento precisa saber que a revisão foi
-                feita por IA (doc 88). O texto fala de Portugal: só o perfil PT
-                declara `revisadaPorIa`, e um teste prende isso. */}
-            {perfil.lei?.revisadaPorIa && (
+                feita por IA. Cada país revisado assim tem o SEU texto, e um
+                teste prende a lista. */}
+            {perfil.lei?.revisadaPorIa && perfil.codigo === "PT" && (
               <p
                 role="note"
                 data-testid="aviso-revisao-por-ia"
@@ -218,6 +218,17 @@ export function TenantForm({ initial, onSave, onSaved }: Props) {
               >
                 {t(
                   "A citação do RGPD (artigo 15.º do Regulamento (UE) 2016/679) foi conferida contra o texto oficial numa revisão feita por IA, sem advogado em Portugal. Os prazos do sistema (7 e 15 dias úteis) são mais curtos que o prazo legal de um mês, e o relatório de acesso ainda não traz todas as informações do art. 15.º. Trocar o país muda a regra do documento do contato: a partir daí, CPF enviado por API, importação ou integração é recusado como NIF inválido. O sistema não substitui o seu encarregado da proteção de dados: confirme com ele os textos enviados aos titulares, sobretudo nas campanhas de marketing, que em Portugal, em regra, exigem consentimento prévio (Lei 41/2004, art. 13.º-A).",
+                )}
+              </p>
+            )}
+            {perfil.lei?.revisadaPorIa && perfil.codigo === "UA" && (
+              <p
+                role="note"
+                data-testid="aviso-revisao-por-ia"
+                className="rounded-md border border-warning bg-warning-bg p-3 text-xs text-warning-fg"
+              >
+                {t(
+                  "A citação da lei ucraniana (nº 2297-VI, art. 8) foi conferida numa revisão feita por IA, sem advogado na Ucrânia e sem ler o texto primário no portal do parlamento. O sistema não traz todas as obrigações dessa lei, e a política de privacidade pública ainda não foi adaptada à Ucrânia. Confirme os textos enviados aos titulares com quem responde por proteção de dados.",
                 )}
               </p>
             )}

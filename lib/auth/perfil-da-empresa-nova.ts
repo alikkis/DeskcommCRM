@@ -74,6 +74,7 @@ const PAIS_DO_FUSO: Record<string, string> = {
   "Europe/Lisbon": "PT",
   "Europe/Madrid": "ES",
   "Europe/Rome": "IT",
+  "Europe/Kyiv": "UA",
   "America/New_York": "US",
   "America/Los_Angeles": "US",
 };

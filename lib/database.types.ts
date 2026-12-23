@@ -6146,6 +6146,7 @@ export type Database = {
           city: string | null;
           cnpj: string | null;
           company_size: string | null;
+          company_type: string | null;
           complement: string | null;
           created_at: string;
           created_by: string | null;
@@ -6182,6 +6183,7 @@ export type Database = {
           city?: string | null;
           cnpj?: string | null;
           company_size?: string | null;
+          company_type?: string | null;
           complement?: string | null;
           created_at?: string;
           created_by?: string | null;
@@ -6217,6 +6219,7 @@ export type Database = {
           city?: string | null;
           cnpj?: string | null;
           company_size?: string | null;
+          company_type?: string | null;
           complement?: string | null;
           created_at?: string;
           created_by?: string | null;
