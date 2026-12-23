@@ -94,6 +94,7 @@ const FUSO_DO_PAIS: Record<string, string> = {
   PT: "Europe/Lisbon",
   ES: "Europe/Madrid",
   IT: "Europe/Rome",
+  UA: "Europe/Kyiv",
 };
 
 /**
