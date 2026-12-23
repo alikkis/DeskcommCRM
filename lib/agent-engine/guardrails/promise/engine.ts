@@ -167,6 +167,9 @@ const RE_CENTAVOS = /(?<![\p{L}\p{N}.,])(\d+)[   ]?(?:¢|[Cc]ents?|[Cc]entavo
 // "100% satisfação" não é desconto).
 const RE_DISCOUNT_PREFIX = /desconto\s+(?:de\s+)?(\d{1,3})\s*(?:%|por\s*cento)/gi;
 const RE_DISCOUNT_SUFFIX = /(\d{1,3})\s*(?:%|por\s*cento)\s*(?:de\s+)?(?:desconto|off)/gi;
+// ucraniano: "знижку 30%" / "30% знижки".
+const RE_DISCOUNT_UK_PREFIX = /знижк\p{L}*\s+(?:(?:у|в|на)\s+)?(\d{1,3})\s*(?:%|відсотк\p{L}*)/giu;
+const RE_DISCOUNT_UK_SUFFIX = /(\d{1,3})\s*(?:%|відсотк\p{L}*)\s+знижк/giu;
 // Parcelamento REAL: exige contexto de PAGAMENTO adjacente ao "Nx"/"N vezes" — mesmo
 // rigor do desconto (que exige "desconto"/"off"). Sem o contexto, "10x mais rápido" /
 // "3x crescimento" são copy de marketing, NÃO parcela (evita falso-positivo). Dois lados:
@@ -303,6 +306,10 @@ export function extractPromises(texto: string, moedaDaOrg?: string): DetectedPro
   for (const pct of collect(RE_DISCOUNT_PREFIX, body, (m) => Number(m[1])))
     out.push({ kind: 'discount', value: pct });
   for (const pct of collect(RE_DISCOUNT_SUFFIX, body, (m) => Number(m[1])))
+    out.push({ kind: 'discount', value: pct });
+  for (const pct of collect(RE_DISCOUNT_UK_PREFIX, body, (m) => Number(m[1])))
+    out.push({ kind: 'discount', value: pct });
+  for (const pct of collect(RE_DISCOUNT_UK_SUFFIX, body, (m) => Number(m[1])))
     out.push({ kind: 'discount', value: pct });
   // Dedup por valor: "em 12x sem juros" casa prefix E suffix — a mesma parcela não vira
   // duas detecções (o veto só compara o valor contra o teto da tabela).
