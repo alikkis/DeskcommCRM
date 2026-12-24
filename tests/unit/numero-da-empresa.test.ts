@@ -10,6 +10,13 @@ import {
   mensagemDeNumeroInvalido,
   normalizaNumero,
 } from "@/lib/crm-b2b/numero-da-empresa";
+import {
+  aplicarDiagnostico,
+  cnpjInvalido,
+  gravacaoDoAgente,
+  lerDiagnostico,
+  textosDoDiagnostico,
+} from "@/lib/contacts/diagnostico-do-contato";
 import { MENSAGEM_DE_CNPJ_INVALIDO } from "@/lib/crm-b2b/normalize";
 import { paisesOferecidos, perfilDoPais } from "@/lib/legal/perfil-do-pais";
 
@@ -57,5 +64,32 @@ describe("os outros países não mudam", () => {
     expect(formataNumero("11222333000181", registro)).toBe("11.222.333/0001-81");
     expect(normalizaNumero(EDRPOU, registro, "legal_entity")).toBeNull();
     expect(mensagemDeNumeroInvalido(registro)).toBe(MENSAGEM_DE_CNPJ_INVALIDO);
+  });
+});
+
+describe("diagnóstico do contato", () => {
+  const vazio = textosDoDiagnostico({});
+
+  it.each([EDRPOU, RNOKPP])("na Ucrânia grava %s e volta a mostrar", (numero) => {
+    const gravado = aplicarDiagnostico({}, vazio, { ...vazio, cnpj: numero }, "", undefined, REGISTRO);
+    expect(gravado).toEqual({ documento_cnpj: numero });
+    expect(textosDoDiagnostico(lerDiagnostico(gravado, REGISTRO), REGISTRO).cnpj).toBe(numero);
+  });
+
+  it("na Ucrânia recusa dígito errado", () => {
+    expect(cnpjInvalido("32855962", REGISTRO)).toBe(true);
+    expect(cnpjInvalido(EDRPOU, REGISTRO)).toBe(false);
+  });
+
+  it("a IA não apaga o ЄДРПОУ que a equipe gravou", () => {
+    const ficha = { documento_cnpj: EDRPOU };
+    expect(gravacaoDoAgente(ficha, { cnpj: "11222333000181" }, null)).toMatchObject({
+      ok: false,
+      motivo: "campo_da_organizacao",
+    });
+  });
+
+  it("sem régua do país, o ЄДРПОУ continua recusado", () => {
+    expect(aplicarDiagnostico({}, vazio, { ...vazio, cnpj: EDRPOU }, "")).toEqual({});
   });
 });

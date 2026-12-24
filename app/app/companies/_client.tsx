@@ -266,7 +266,7 @@ export function CompaniesListClient() {
         <MagnifyingGlass className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
         <Input
           className="pl-8"
-          placeholder={registro ? t("Buscar por nome ou número") : t("Buscar por nome ou CNPJ")}
+          placeholder={registro ? t("Buscar por nome ou ЄДРПОУ") : t("Buscar por nome ou CNPJ")}
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           autoComplete="new-password"

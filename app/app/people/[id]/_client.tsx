@@ -348,7 +348,7 @@ export function PersonDetailClient({ id }: { id: string }) {
         mapear={opcaoDeEmpresa}
         ocultar={empresasLigadas}
         placeholder={
-          registro ? t("Buscar por nome ou número") : t("Buscar empresa por nome ou CNPJ")
+          registro ? t("Buscar empresa por nome ou ЄДРПОУ") : t("Buscar empresa por nome ou CNPJ")
         }
         rotuloConfirmar={t("Adicionar")}
         onConfirmar={ligarEmpresa}

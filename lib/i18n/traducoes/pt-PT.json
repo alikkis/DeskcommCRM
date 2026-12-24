@@ -558,5 +558,6 @@
   "O monobank não criou o link de pagamento. Confira o token e tente de novo.": "O monobank não criou o link de pagamento. Confirme o token e tente novamente.",
   "O monobank não respondeu. Tente de novo.": "O monobank não respondeu. Tente novamente.",
   "Informe o token do monobank.": "Indique o token do monobank.",
-  "O link é gerado em hryvnias. Copie e envie ao cliente na conversa.": "O link é gerado em hryvnias. Copie-o e envie-o ao cliente na conversa."
+  "O link é gerado em hryvnias. Copie e envie ao cliente na conversa.": "O link é gerado em hryvnias. Copie-o e envie-o ao cliente na conversa.",
+  "Número inválido: informe o ЄДРПОУ (8 dígitos) ou o РНОКПП (10 dígitos).": "Número inválido: indique o ЄДРПОУ (8 dígitos) ou o РНОКПП (10 dígitos)."
 }

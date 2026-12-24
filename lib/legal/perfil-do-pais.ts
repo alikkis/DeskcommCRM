@@ -552,7 +552,7 @@ const PERFIL_PT: PerfilDoPais = {
 
 const DOCUMENTO_UA: DocumentoDoTitular = {
   rotulo: "РНОКПП",
-  exemplo: "0000000000",
+  exemplo: "1234567890",
   regra: "dígito de controle do РНОКПП",
   mensagemInvalido: "РНОКПП inválido",
   mensagemRepetido: "Já existe um contato com este РНОКПП.",

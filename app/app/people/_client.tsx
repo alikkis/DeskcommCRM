@@ -95,7 +95,7 @@ function CampoEmpresa({
         value={busca}
         onChange={(e) => setBusca(e.target.value)}
         placeholder={
-          registro ? t("Buscar por nome ou número") : t("Buscar empresa por nome ou CNPJ")
+          registro ? t("Buscar empresa por nome ou ЄДРПОУ") : t("Buscar empresa por nome ou CNPJ")
         }
         autoComplete="new-password"
       />
