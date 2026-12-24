@@ -597,7 +597,7 @@ const PERFIL_UA: PerfilDoPais = {
   nome: "Ucrânia",
   documento: DOCUMENTO_UA,
   empresa: {
-    rotuloNomeLegal: "Повне найменування",
+    rotuloNomeLegal: "Razão social",
     rotuloNumero: "Код ЄДРПОУ",
     registro: REGISTRO_UA,
   },

@@ -29,11 +29,7 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
 import { CampoTipoDeEmpresa } from "@/components/crm-b2b/CampoTipoDeEmpresa";
 import { usePaisDaOrgAtiva } from "@/hooks/auth/AuthProvider";
-import {
-  perfilDoPais,
-  ROTULO_DO_TIPO_DE_EMPRESA,
-  type TipoDeEmpresa,
-} from "@/lib/legal/perfil-do-pais";
+import { perfilDoPais, ROTULO_DO_TIPO_DE_EMPRESA, type TipoDeEmpresa } from "@/lib/legal/perfil-do-pais";
 
 interface CompanyRow {
   id: string;
@@ -50,11 +46,9 @@ interface CompanyRow {
 
 export function CompaniesListClient() {
   const t = useT();
-  const perfil = perfilDoPais(usePaisDaOrgAtiva());
-  // Presente = país sem CNPJ: tipo de empresa, sem consulta à BrasilAPI.
-  const registro = perfil.empresa.registro;
-  const rotuloNumero = t(perfil.empresa.rotuloNumero);
-  const rotuloNomeLegal = t(perfil.empresa.rotuloNomeLegal);
+  // Presente só onde o número da empresa não é CNPJ (Ucrânia).
+  const empresaDoPais = perfilDoPais(usePaisDaOrgAtiva()).empresa;
+  const registro = empresaDoPais.registro;
   const [tipo, setTipo] = useState<TipoDeEmpresa>("legal_entity");
   const router = useRouter();
   const [rows, setRows] = useState<CompanyRow[]>([]);
@@ -216,9 +210,9 @@ export function CompaniesListClient() {
     }
     const nome = tradeName || legalName || cnpj;
     setLegalName("");
+    setTipo("legal_entity");
     setTradeName("");
     setCnpj("");
-    setTipo("legal_entity");
     setStreet("");
     setNumber("");
     setComplement("");
@@ -290,11 +284,11 @@ export function CompaniesListClient() {
                 }
               >
                 <button type="button" onClick={() => ordenar("legal_name")}>
-                  {rotuloNomeLegal}{" "}
+                  {t("Razão social")}{" "}
                   {ordem === "legal_name" ? (direcao === "asc" ? "↑" : "↓") : "↕"}
                 </button>
               </TableHead>
-              <TableHead>{rotuloNumero}</TableHead>
+              <TableHead>{registro ? empresaDoPais.rotuloNumero : "CNPJ"}</TableHead>
               <TableHead>{registro ? t("Cidade") : t("Cidade/UF")}</TableHead>
               <TableHead>{registro ? t("Tipo de empresa") : t("Situação")}</TableHead>
               <TableHead
@@ -422,7 +416,7 @@ export function CompaniesListClient() {
           <div className="grid max-h-[60vh] gap-3 overflow-y-auto py-2 pr-1">
             {registro ? <CampoTipoDeEmpresa valor={tipo} onChange={setTipo} /> : null}
             <div className="grid gap-1.5">
-              <Label>{rotuloNomeLegal}</Label>
+              <Label>{t("Razão social")}</Label>
               <Input value={legalName} onChange={(e) => setLegalName(e.target.value)} />
             </div>
             <div className="grid gap-1.5">
@@ -430,7 +424,7 @@ export function CompaniesListClient() {
               <Input value={tradeName} onChange={(e) => setTradeName(e.target.value)} />
             </div>
             <div className="grid gap-1.5">
-              <Label>{rotuloNumero}</Label>
+              <Label>{registro ? empresaDoPais.rotuloNumero : "CNPJ"}</Label>
               <div className="flex gap-2">
                 <Input
                   value={cnpj}

@@ -5,11 +5,16 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { conferirNumeroDaEmpresa } from "@/lib/crm-b2b/numero-da-empresa";
+import {
+  formataNumero,
+  mensagemDeNumeroInvalido,
+  normalizaNumero,
+} from "@/lib/crm-b2b/numero-da-empresa";
+import { MENSAGEM_DE_CNPJ_INVALIDO } from "@/lib/crm-b2b/normalize";
 import { paisesOferecidos, perfilDoPais } from "@/lib/legal/perfil-do-pais";
 
 const UA = perfilDoPais("UA");
-const BR = perfilDoPais("BR");
+const REGISTRO = UA.empresa.registro;
 const EDRPOU = "32855961";
 const RNOKPP = "1759013776";
 
@@ -20,40 +25,37 @@ describe("perfil UA", () => {
   });
 });
 
-describe("conferirNumeroDaEmpresa", () => {
+describe("o número na Ucrânia", () => {
   it("pessoa jurídica: ЄДРПОУ sim, РНОКПП não", () => {
-    expect(conferirNumeroDaEmpresa(UA, "legal_entity", EDRPOU)).toEqual({
-      ok: true,
-      normalizado: EDRPOU,
-      exibicao: EDRPOU,
-    });
-    expect(conferirNumeroDaEmpresa(UA, "legal_entity", RNOKPP).ok).toBe(false);
+    expect(normalizaNumero(EDRPOU, REGISTRO, "legal_entity")).toBe(EDRPOU);
+    expect(formataNumero(EDRPOU, REGISTRO)).toBe(EDRPOU);
+    expect(normalizaNumero(RNOKPP, REGISTRO, "legal_entity")).toBeNull();
   });
 
   it.each(["sole_proprietor", "individual"] as const)("%s: РНОКПП sim, ЄДРПОУ não", (tipo) => {
-    expect(conferirNumeroDaEmpresa(UA, tipo, RNOKPP).ok).toBe(true);
-    expect(conferirNumeroDaEmpresa(UA, tipo, EDRPOU).ok).toBe(false);
+    expect(normalizaNumero(RNOKPP, REGISTRO, tipo)).toBe(RNOKPP);
+    expect(normalizaNumero(EDRPOU, REGISTRO, tipo)).toBeNull();
   });
 
   it("sem tipo (importação), vale qualquer um dos dois que feche o dígito", () => {
-    expect(conferirNumeroDaEmpresa(UA, null, EDRPOU).ok).toBe(true);
-    expect(conferirNumeroDaEmpresa(UA, null, RNOKPP).ok).toBe(true);
-    expect(conferirNumeroDaEmpresa(UA, null, "12345678901234").ok).toBe(false);
+    expect(normalizaNumero(EDRPOU, REGISTRO)).toBe(EDRPOU);
+    expect(normalizaNumero(RNOKPP, REGISTRO)).toBe(RNOKPP);
+    expect(normalizaNumero("12345678901234", REGISTRO)).toBeNull();
   });
 
   it("a recusa diz qual documento era esperado", () => {
-    const juridica = conferirNumeroDaEmpresa(UA, "legal_entity", "1");
-    const fop = conferirNumeroDaEmpresa(UA, "sole_proprietor", "1");
-    expect(juridica.ok === false && juridica.mensagem).toContain("ЄДРПОУ");
-    expect(fop.ok === false && fop.mensagem).toContain("РНОКПП");
+    expect(mensagemDeNumeroInvalido(REGISTRO, "legal_entity")).toContain("ЄДРПОУ");
+    expect(mensagemDeNumeroInvalido(REGISTRO, "sole_proprietor")).toContain("РНОКПП");
   });
+});
 
-  it("no Brasil continua sendo CNPJ, com máscara, e o tipo não muda nada", () => {
-    expect(conferirNumeroDaEmpresa(BR, null, "11222333000181")).toEqual({
-      ok: true,
-      normalizado: "11222333000181",
-      exibicao: "11.222.333/0001-81",
-    });
-    expect(conferirNumeroDaEmpresa(BR, "legal_entity", EDRPOU).ok).toBe(false);
+describe("os outros países não mudam", () => {
+  it.each(["BR", "PT", null])("%s não tem régua própria: continua o CNPJ", (pais) => {
+    const registro = perfilDoPais(pais).empresa.registro;
+    expect(registro).toBeUndefined();
+    expect(normalizaNumero("11222333000181", registro)).toBe("11222333000181");
+    expect(formataNumero("11222333000181", registro)).toBe("11.222.333/0001-81");
+    expect(normalizaNumero(EDRPOU, registro, "legal_entity")).toBeNull();
+    expect(mensagemDeNumeroInvalido(registro)).toBe(MENSAGEM_DE_CNPJ_INVALIDO);
   });
 });

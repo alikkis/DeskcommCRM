@@ -10,8 +10,13 @@ import {
 } from "@/lib/brasil-api/client";
 import { enrichCompanyFromBrasilApi } from "@/lib/crm-b2b/enrich";
 import { formatCnpj, MENSAGEM_DE_CNPJ_INVALIDO, normalizeCnpj } from "@/lib/crm-b2b/normalize";
-import { conferirNumeroDaEmpresa, type NumeroConferido } from "@/lib/crm-b2b/numero-da-empresa";
-import { perfilDaOrganizacao, type TipoDeEmpresa } from "@/lib/legal/perfil-do-pais";
+import {
+  formataNumero,
+  mensagemDeNumeroInvalido,
+  normalizaNumero,
+  recusaDoParTipoENumero,
+  registroDaOrganizacao,
+} from "@/lib/crm-b2b/numero-da-empresa";
 import { companyCreateSchema, companyPatchSchema, type CompanyCreate } from "@/lib/crm-b2b/schemas";
 
 type SB = SupabaseClient;
@@ -187,17 +192,10 @@ export async function createCompanyHandler(
   raw: unknown,
 ) {
   const body: CompanyCreate = companyCreateSchema.parse(raw);
-  const perfil = await perfilDaOrganizacao(supabase, ctx.organization_id);
-  let numero: Extract<NumeroConferido, { ok: true }> | null = null;
-  if (body.cnpj) {
-    const conferido = conferirNumeroDaEmpresa(perfil, body.company_type ?? null, body.cnpj);
-    if (!conferido.ok) err(ctx, 422, "validation_failed", conferido.mensagem);
-    numero = conferido;
-  }
-  const normalized = numero?.normalizado ?? null;
-  const repetida = perfil.empresa.registro
-    ? "Já existe empresa com este número."
-    : "Já existe empresa com este CNPJ.";
+  const registro = await registroDaOrganizacao(supabase, ctx.organization_id);
+  const normalized = body.cnpj ? normalizaNumero(body.cnpj, registro, body.company_type) : null;
+  if (body.cnpj && !normalized)
+    err(ctx, 422, "validation_failed", mensagemDeNumeroInvalido(registro, body.company_type));
 
   if (normalized) {
     const { data: dup } = await supabase
@@ -206,14 +204,15 @@ export async function createCompanyHandler(
       .eq("organization_id", ctx.organization_id)
       .eq("normalized_cnpj", normalized)
       .maybeSingle();
-    if (dup) err(ctx, 409, "conflict", repetida);
+    if (dup)
+      err(ctx, 409, "conflict", registro ? "Já existe empresa com este número." : "Já existe empresa com este CNPJ.");
   }
 
   const insert = {
     organization_id: ctx.organization_id,
     legal_name: body.legal_name || null,
     trade_name: body.trade_name || body.legal_name || null,
-    cnpj: numero?.exibicao ?? null,
+    cnpj: normalized ? formataNumero(normalized, registro) : null,
     normalized_cnpj: normalized,
     ...(body.company_type ? { company_type: body.company_type } : {}),
     email: body.email || null,
@@ -231,7 +230,7 @@ export async function createCompanyHandler(
 
   const { data, error } = await supabase.from("companies").insert(insert).select(SELECT).single();
   if (error) {
-    if (error.code === "23505") err(ctx, 409, "conflict", repetida);
+    if (error.code === "23505") err(ctx, 409, "conflict", registro ? "Já existe empresa com este número." : "CNPJ já cadastrado.");
     err(ctx, 500, "internal_error", error.message);
   }
 
@@ -245,7 +244,7 @@ export async function createCompanyHandler(
     requestId: ctx.requestId,
   });
 
-  if (body.enrich !== false && normalized && !perfil.empresa.registro) {
+  if (body.enrich !== false && normalized && !registro) {
     void enrichCompanyFromBrasilApi(supabase, {
       organizationId: ctx.organization_id,
       companyId: data.id,
@@ -269,41 +268,35 @@ export async function patchCompanyHandler(
     if (k === "enrich" || k === "cnpj") continue;
     if (v !== undefined) patch[k] = v === "" ? null : v;
   }
-  let anterior: { cnpj: string | null; normalized_cnpj: string | null } | undefined;
-  const perfil =
+  const registro =
     body.cnpj !== undefined || body.company_type !== undefined || body.enrich
-      ? await perfilDaOrganizacao(supabase, ctx.organization_id)
-      : null;
-  if (perfil && (body.cnpj !== undefined || body.company_type !== undefined)) {
-    let tipo: TipoDeEmpresa | null = body.company_type ?? null;
-    let valor = body.cnpj;
-    // A linha gravada: trocar o número precisa dela (enriquecimento e concorrência), e
-    // onde o documento depende do tipo, a metade que não veio sai dela.
-    if (body.cnpj !== undefined || perfil.empresa.registro) {
-      const { data: atual, error: falha } = await supabase
-        .from("companies")
-        .select("cnpj, normalized_cnpj, company_type")
-        .eq("organization_id", ctx.organization_id)
-        .eq("id", id)
-        .maybeSingle();
-      if (falha) err(ctx, 500, "internal_error", falha.message);
-      if (!atual) err(ctx, 404, "not_found", "Empresa não encontrada.");
-      if (body.company_type === undefined) tipo = (atual.company_type as TipoDeEmpresa) ?? null;
-      if (body.cnpj === undefined) valor = atual.normalized_cnpj as string | null;
-      else anterior = atual;
-    }
-    const conferido = valor ? conferirNumeroDaEmpresa(perfil, tipo, valor) : null;
-    if (conferido && !conferido.ok) err(ctx, 422, "validation_failed", conferido.mensagem);
-    if (anterior) {
-      const normalized = conferido?.ok ? conferido.normalizado : null;
-      patch.cnpj = conferido?.ok ? conferido.exibicao : null;
-      patch.normalized_cnpj = normalized;
-      if (anterior.normalized_cnpj !== normalized || (normalized === null && anterior.cnpj !== null)) {
-        patch.enrichment_status = "pending";
-        patch.enrichment_error = null;
-        patch.enriched_at = null;
-        patch.brasilapi_raw = null;
-      }
+      ? await registroDaOrganizacao(supabase, ctx.organization_id)
+      : undefined;
+  if (registro) {
+    const onde = { organizationId: ctx.organization_id, id };
+    const recusa = await recusaDoParTipoENumero(supabase, onde, registro, body);
+    if (recusa) err(ctx, 422, "validation_failed", recusa);
+  }
+  let anterior: { cnpj: string | null; normalized_cnpj: string | null } | undefined;
+  if (body.cnpj !== undefined) {
+    const normalized = body.cnpj ? normalizaNumero(body.cnpj, registro) : null;
+    if (body.cnpj && !normalized) err(ctx, 422, "validation_failed", mensagemDeNumeroInvalido(registro));
+    const { data, error } = await supabase
+      .from("companies")
+      .select("cnpj, normalized_cnpj")
+      .eq("organization_id", ctx.organization_id)
+      .eq("id", id)
+      .maybeSingle();
+    if (error) err(ctx, 500, "internal_error", error.message);
+    if (!data) err(ctx, 404, "not_found", "Empresa não encontrada.");
+    anterior = data;
+    patch.cnpj = normalized ? formataNumero(normalized, registro) : null;
+    patch.normalized_cnpj = normalized;
+    if (data.normalized_cnpj !== normalized || (normalized === null && data.cnpj !== null)) {
+      patch.enrichment_status = "pending";
+      patch.enrichment_error = null;
+      patch.enriched_at = null;
+      patch.brasilapi_raw = null;
     }
   }
 
@@ -336,7 +329,7 @@ export async function patchCompanyHandler(
     requestId: ctx.requestId,
   });
 
-  if (body.enrich && data.normalized_cnpj && !perfil?.empresa.registro) {
+  if (body.enrich && data.normalized_cnpj && !registro) {
     void enrichCompanyFromBrasilApi(supabase, {
       organizationId: ctx.organization_id,
       companyId: id,
@@ -381,8 +374,7 @@ export async function lookupCompanyCnpjHandler(
   raw: { cnpj?: unknown },
   client: LookupClient = createBrasilApiClient(),
 ) {
-  const perfil = await perfilDaOrganizacao(supabase, ctx.organization_id);
-  if (perfil.empresa.registro)
+  if (await registroDaOrganizacao(supabase, ctx.organization_id))
     err(ctx, 422, "validation_failed", "A consulta de dados públicos não existe para este país.");
   const cnpj = typeof raw?.cnpj === "string" ? raw.cnpj.trim() : "";
   const normalized = normalizeCnpj(cnpj);

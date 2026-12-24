@@ -5,9 +5,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { enrichCompanyFromBrasilApi } from "@/lib/crm-b2b/enrich";
+import { normalizePersonName } from "@/lib/crm-b2b/normalize";
 import {
-  normalizePersonName,
-} from "@/lib/crm-b2b/normalize";
+  mensagemDeNumeroInvalido,
+  normalizaNumero,
+  registroDaOrganizacao,
+} from "@/lib/crm-b2b/numero-da-empresa";
+import type { RegistroDeEmpresaDoPais } from "@/lib/legal/perfil-do-pais";
 import { applyMapping, type MappingField, type SheetMatrix } from "@/lib/crm-b2b/spreadsheet";
 import { normalizePhoneBR } from "@/lib/webhooks/inbound";
 import { contatosDonosDosExtras } from "@/lib/channels/contato-por-telefone";
@@ -15,8 +19,6 @@ import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-vari
 import { logger } from "@/lib/logger";
 import { tagDeContatoNovoDaOrg } from "@/lib/schemas/settings";
 import type { LinhaClassificada } from "@/lib/crm-b2b/import-previa";
-import { conferirNumeroDaEmpresa } from "@/lib/crm-b2b/numero-da-empresa";
-import { perfilDaOrganizacao, type PerfilDoPais } from "@/lib/legal/perfil-do-pais";
 
 type SB = SupabaseClient;
 
@@ -59,8 +61,7 @@ export async function processCompaniesPeopleImport(
 ): Promise<ProcessImportResult> {
   const { organizationId, batchId, userId, sheet, mapping } = opts;
   const enrich = opts.enrichCompanies !== false;
-
-  const perfil = await perfilDaOrganizacao(supabase, organizationId);
+  const registro = await registroDaOrganizacao(supabase, organizationId);
 
   await supabase
     .from("import_batches")
@@ -144,7 +145,7 @@ export async function processCompaniesPeopleImport(
         personByKey,
         companiesToEnrich,
         tagDeContatoNovo,
-        perfil,
+        registro,
       });
 
       await supabase
@@ -225,8 +226,8 @@ async function processOneRow(
     companiesToEnrich: Set<string>;
     /** A31: a etiqueta que o contato CRIADO recebe no INSERT (`null` = opção desligada). */
     tagDeContatoNovo: string | null;
-    /** O país decide o que é um número de empresa válido. */
-    perfil: PerfilDoPais;
+    /** A régua do número onde o país não usa CNPJ. */
+    registro: RegistroDeEmpresaDoPais | undefined;
   },
 ): Promise<{
   status: "success" | "conflict" | "failed";
@@ -239,12 +240,11 @@ async function processOneRow(
 }> {
   const { organizationId, userId, mapped } = ctx;
   const phoneE164 = mapped.phone ? normalizePhoneBR(mapped.phone) : null;
-  const conferido = mapped.cnpj ? conferirNumeroDaEmpresa(ctx.perfil, null, mapped.cnpj) : null;
-  const normalizedCnpj = conferido?.ok ? conferido.normalizado : null;
+  const normalizedCnpj = mapped.cnpj ? normalizaNumero(mapped.cnpj, ctx.registro) : null;
   // Documento informado e inválido não é ausência: cair no cache por nome
   // juntaria empresas distintas e seus contatos sem avisar (#3497).
-  if (conferido && !conferido.ok) {
-    return { status: "failed", error: conferido.mensagem, normalizedCnpj: null };
+  if (mapped.cnpj.trim() && !normalizedCnpj) {
+    return { status: "failed", error: mensagemDeNumeroInvalido(ctx.registro), normalizedCnpj: null };
   }
   const personName = mapped.person_name.trim();
   const trade =

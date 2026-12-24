@@ -22,11 +22,7 @@ import { EditarVinculo, type VinculoEmEdicao } from "@/components/crm-b2b/Editar
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { CampoTipoDeEmpresa } from "@/components/crm-b2b/CampoTipoDeEmpresa";
-import {
-  perfilDoPais,
-  ROTULO_DO_TIPO_DE_EMPRESA,
-  type TipoDeEmpresa,
-} from "@/lib/legal/perfil-do-pais";
+import { perfilDoPais, ROTULO_DO_TIPO_DE_EMPRESA, type TipoDeEmpresa } from "@/lib/legal/perfil-do-pais";
 import { ROLE_RANK } from "@/lib/auth/types";
 
 interface Props {
@@ -83,13 +79,12 @@ function formularioDaEmpresa(empresa: Record<string, unknown>): Formulario {
 
 export function CompanyDetailClient({ id }: Props) {
   const t = useT();
-  const { user, activeOrg } = useAuth();
-  const perfil = perfilDoPais(activeOrg?.country);
-  const registro = perfil.empresa.registro;
-  const rotuloNumero = t(perfil.empresa.rotuloNumero);
-  const rotuloNomeLegal = t(perfil.empresa.rotuloNomeLegal);
-  const [tipo, setTipo] = useState<TipoDeEmpresa>("legal_entity");
   const router = useRouter();
+  const { user, activeOrg } = useAuth();
+  // Presente só onde o número da empresa não é CNPJ (Ucrânia).
+  const empresaDoPais = perfilDoPais(activeOrg?.country).empresa;
+  const registro = empresaDoPais.registro;
+  const [tipo, setTipo] = useState<TipoDeEmpresa>("legal_entity");
   const [data, setData] = useState<{
     company: Record<string, unknown>;
     people: Array<Record<string, unknown>>;
@@ -289,7 +284,7 @@ export function CompanyDetailClient({ id }: Props) {
         <Card className="space-y-2 p-4">
           <h2 className="font-medium">{t("Dados cadastrais")}</h2>
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-            <dt className="text-muted-foreground">{rotuloNomeLegal}</dt>
+            <dt className="text-muted-foreground">{t("Razão social")}</dt>
             <dd>{(c.legal_name as string) || "—"}</dd>
             {registro ? (
               <>
@@ -562,7 +557,7 @@ export function CompanyDetailClient({ id }: Props) {
           <div className="grid max-h-[60vh] gap-3 overflow-y-auto py-2 pr-1">
             {registro ? <CampoTipoDeEmpresa valor={tipo} onChange={setTipo} /> : null}
             <div className="grid gap-1.5">
-              <Label>{rotuloNomeLegal}</Label>
+              <Label>{t("Razão social")}</Label>
               <Input
                 value={form.legal_name}
                 maxLength={500}
@@ -578,7 +573,7 @@ export function CompanyDetailClient({ id }: Props) {
               />
             </div>
             <div className="grid gap-1.5">
-              <Label>{rotuloNumero}</Label>
+              <Label>{registro ? empresaDoPais.rotuloNumero : "CNPJ"}</Label>
               <Input
                 value={form.cnpj}
                 placeholder={registro ? registro.exemplo(tipo) : "00.000.000/0000-00"}
