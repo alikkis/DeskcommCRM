@@ -96,6 +96,7 @@ export function TenantForm({ initial, onSave, onSaved }: Props) {
             <Label htmlFor="cnpj">{t(perfil.empresa.rotuloNumero)}</Label>
             <Input
               id="cnpj"
+              placeholder={perfil.empresa.registro?.exemplo("sole_proprietor")}
               value={form.cnpj ?? ""}
               onChange={(e) => set("cnpj", e.target.value || null)}
             />

@@ -32,6 +32,7 @@ describe("tela Empresas por país", () => {
     for (const rotulo of ["Razão social", "CNPJ", "UF", "CEP", "Consultar CNPJ"])
       expect(dialogo).toHaveTextContent(rotulo);
     expect(dialogo).not.toHaveTextContent("Tipo de empresa");
+    expect(screen.getByPlaceholderText("00.000.000/0000-00")).toBeInTheDocument();
   });
 
   it("Ucrânia: tipo de empresa e Код ЄДРПОУ, sem consulta de CNPJ; Razão social fica", async () => {
@@ -40,5 +41,10 @@ describe("tela Empresas por país", () => {
     for (const rotulo of ["Razão social", "Tipo de empresa", "Код ЄДРПОУ", "Código postal"])
       expect(dialogo).toHaveTextContent(rotulo);
     expect(dialogo).not.toHaveTextContent("CNPJ");
+    expect(screen.queryByPlaceholderText("00.000.000/0000-00")).toBeNull();
+    // ЄДРПОУ tem 8 dígitos; o РНОКПП do FOP, 10.
+    expect(screen.getByPlaceholderText("00000000")).toBeInTheDocument();
+    await userEvent.setup().selectOptions(screen.getByLabelText("Tipo de empresa"), "sole_proprietor");
+    expect(screen.getByPlaceholderText("0000000000")).toBeInTheDocument();
   });
 });

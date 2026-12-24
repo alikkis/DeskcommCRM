@@ -552,7 +552,7 @@ const PERFIL_PT: PerfilDoPais = {
 
 const DOCUMENTO_UA: DocumentoDoTitular = {
   rotulo: "РНОКПП",
-  exemplo: "1234567890",
+  exemplo: "0000000000",
   regra: "dígito de controle do РНОКПП",
   mensagemInvalido: "РНОКПП inválido",
   mensagemRepetido: "Já existe um contato com este РНОКПП.",
@@ -575,7 +575,7 @@ const REGISTRO_UA: RegistroDeEmpresaDoPais = {
     if (tipo === null) return "Número inválido: informe o ЄДРПОУ (8 dígitos) ou o РНОКПП (10 dígitos).";
     return "РНОКПП inválido: confira os 10 dígitos.";
   },
-  exemplo: (tipo) => (tipo === "legal_entity" ? "12345678" : "1234567890"),
+  exemplo: (tipo) => (tipo === "legal_entity" ? "00000000" : "0000000000"),
   rotuloCodigoPostal: "Código postal",
 };
 
