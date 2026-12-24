@@ -10,6 +10,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { formatCnpj, MENSAGEM_DE_CNPJ_INVALIDO, normalizeCnpj } from "@/lib/crm-b2b/normalize";
 import {
   perfilDaOrganizacao,
+  tipoDeEmpresa,
   type RegistroDeEmpresaDoPais,
   type TipoDeEmpresa,
 } from "@/lib/legal/perfil-do-pais";
@@ -47,17 +48,18 @@ export async function recusaDoParTipoENumero(
   supabase: SupabaseClient,
   onde: { organizationId: string; id: string },
   registro: RegistroDeEmpresaDoPais,
-  pedido: { cnpj?: string | null; company_type?: TipoDeEmpresa | null },
+  pedido: { cnpj?: string | null; legal_nature?: TipoDeEmpresa | null },
 ): Promise<string | null> {
-  if (pedido.cnpj === undefined && pedido.company_type === undefined) return null;
+  if (pedido.cnpj === undefined && pedido.legal_nature === undefined) return null;
   const { data, error } = await supabase
     .from("companies")
-    .select("company_type, normalized_cnpj")
+    .select("legal_nature, normalized_cnpj")
     .eq("organization_id", onde.organizationId)
     .eq("id", onde.id)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  const tipo = pedido.company_type === undefined ? (data?.company_type as Tipo) : pedido.company_type;
+  const tipo =
+    pedido.legal_nature === undefined ? tipoDeEmpresa(data?.legal_nature) : pedido.legal_nature;
   const numero =
     pedido.cnpj === undefined ? (data?.normalized_cnpj as string | null | undefined) : pedido.cnpj;
   if (!numero || normalizaNumero(numero, registro, tipo)) return null;

@@ -29,14 +29,18 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
 import { CampoTipoDeEmpresa } from "@/components/crm-b2b/CampoTipoDeEmpresa";
 import { usePaisDaOrgAtiva } from "@/hooks/auth/AuthProvider";
-import { perfilDoPais, ROTULO_DO_TIPO_DE_EMPRESA, type TipoDeEmpresa } from "@/lib/legal/perfil-do-pais";
+import {
+  perfilDoPais,
+  rotuloDoTipoGravado,
+  type TipoDeEmpresa,
+} from "@/lib/legal/perfil-do-pais";
 
 interface CompanyRow {
   id: string;
   trade_name: string | null;
   legal_name: string | null;
   cnpj: string | null;
-  company_type?: TipoDeEmpresa | null;
+  legal_nature?: string | null;
   city: string | null;
   state: string | null;
   registration_status: string | null;
@@ -189,7 +193,7 @@ export function CompaniesListClient() {
         legal_name: legalName || null,
         trade_name: tradeName || null,
         cnpj: cnpj || null,
-        ...(registro ? { company_type: tipo } : {}),
+        ...(registro ? { legal_nature: tipo } : {}),
         street: street || null,
         number: number || null,
         complement: complement || null,
@@ -340,9 +344,7 @@ export function CompaniesListClient() {
                   </TableCell>
                   <TableCell>
                     {registro
-                      ? c.company_type
-                        ? t(ROTULO_DO_TIPO_DE_EMPRESA[c.company_type])
-                        : "—"
+                      ? t(rotuloDoTipoGravado(c.legal_nature))
                       : c.registration_status || c.enrichment_status}
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">

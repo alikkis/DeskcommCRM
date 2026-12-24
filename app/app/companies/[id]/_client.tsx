@@ -22,7 +22,12 @@ import { EditarVinculo, type VinculoEmEdicao } from "@/components/crm-b2b/Editar
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { CampoTipoDeEmpresa } from "@/components/crm-b2b/CampoTipoDeEmpresa";
-import { perfilDoPais, ROTULO_DO_TIPO_DE_EMPRESA, type TipoDeEmpresa } from "@/lib/legal/perfil-do-pais";
+import {
+  perfilDoPais,
+  rotuloDoTipoGravado,
+  tipoDeEmpresa,
+  type TipoDeEmpresa,
+} from "@/lib/legal/perfil-do-pais";
 import { ROLE_RANK } from "@/lib/auth/types";
 
 interface Props {
@@ -125,7 +130,7 @@ export function CompanyDetailClient({ id }: Props) {
   function abrirEdicao() {
     if (!data) return;
     setForm(formularioDaEmpresa(data.company));
-    setTipo((data.company.company_type as TipoDeEmpresa | null) ?? "legal_entity");
+    setTipo(tipoDeEmpresa(data.company.legal_nature) ?? "legal_entity");
     setEditError(null);
     setEditOpen(true);
   }
@@ -137,7 +142,7 @@ export function CompanyDetailClient({ id }: Props) {
     // handler grava como coluna nula.
     const body: Record<string, unknown> = {};
     for (const campo of CAMPOS) body[campo] = form[campo] === "" ? null : form[campo];
-    if (registro) body.company_type = tipo;
+    if (registro) body.legal_nature = tipo;
     const res = await fetch(`/api/v1/companies/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -289,11 +294,7 @@ export function CompanyDetailClient({ id }: Props) {
             {registro ? (
               <>
                 <dt className="text-muted-foreground">{t("Tipo de empresa")}</dt>
-                <dd>
-                  {c.company_type
-                    ? t(ROTULO_DO_TIPO_DE_EMPRESA[c.company_type as TipoDeEmpresa])
-                    : "—"}
-                </dd>
+                <dd>{t(rotuloDoTipoGravado(c.legal_nature))}</dd>
               </>
             ) : (
               <>

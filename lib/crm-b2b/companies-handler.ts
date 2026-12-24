@@ -25,7 +25,7 @@ type SB = SupabaseClient;
 type LookupClient = { lookupCnpj(normalizedCnpj: string): Promise<BrasilApiResult> };
 
 const SELECT =
-  "id, organization_id, legal_name, trade_name, cnpj, normalized_cnpj, company_type, registration_status, legal_nature, company_size, share_capital, opened_at, main_cnae_code, main_cnae_description, secondary_cnaes, street, number, complement, district, city, state, zip_code, email, phone, enrichment_status, enriched_at, enrichment_error, created_by, created_at, updated_at";
+  "id, organization_id, legal_name, trade_name, cnpj, normalized_cnpj, registration_status, legal_nature, company_size, share_capital, opened_at, main_cnae_code, main_cnae_description, secondary_cnaes, street, number, complement, district, city, state, zip_code, email, phone, enrichment_status, enriched_at, enrichment_error, created_by, created_at, updated_at";
 
 function err(
   ctx: HandlerCtx,
@@ -193,9 +193,9 @@ export async function createCompanyHandler(
 ) {
   const body: CompanyCreate = companyCreateSchema.parse(raw);
   const registro = await registroDaOrganizacao(supabase, ctx.organization_id);
-  const normalized = body.cnpj ? normalizaNumero(body.cnpj, registro, body.company_type) : null;
+  const normalized = body.cnpj ? normalizaNumero(body.cnpj, registro, body.legal_nature) : null;
   if (body.cnpj && !normalized)
-    err(ctx, 422, "validation_failed", mensagemDeNumeroInvalido(registro, body.company_type));
+    err(ctx, 422, "validation_failed", mensagemDeNumeroInvalido(registro, body.legal_nature));
 
   if (normalized) {
     const { data: dup } = await supabase
@@ -214,7 +214,7 @@ export async function createCompanyHandler(
     trade_name: body.trade_name || body.legal_name || null,
     cnpj: normalized ? formataNumero(normalized, registro) : null,
     normalized_cnpj: normalized,
-    ...(body.company_type ? { company_type: body.company_type } : {}),
+    ...(registro && body.legal_nature ? { legal_nature: body.legal_nature } : {}),
     email: body.email || null,
     phone: body.phone || null,
     street: body.street || null,
@@ -269,9 +269,11 @@ export async function patchCompanyHandler(
     if (v !== undefined) patch[k] = v === "" ? null : v;
   }
   const registro =
-    body.cnpj !== undefined || body.company_type !== undefined || body.enrich
+    body.cnpj !== undefined || body.legal_nature !== undefined || body.enrich
       ? await registroDaOrganizacao(supabase, ctx.organization_id)
       : undefined;
+  // Fora da Ucrânia a natureza jurídica é da BrasilAPI: o pedido não a troca.
+  if (!registro) delete patch.legal_nature;
   if (registro) {
     const onde = { organizationId: ctx.organization_id, id };
     const recusa = await recusaDoParTipoENumero(supabase, onde, registro, body);

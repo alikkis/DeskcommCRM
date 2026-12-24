@@ -27,7 +27,7 @@ const CTX: HandlerCtx = {
   idioma: "pt-BR",
 };
 
-function banco(atual: Record<string, unknown> = {}) {
+function banco(atual: Record<string, unknown> = {}, pais = "UA") {
   const gravado: Array<Record<string, unknown>> = [];
   const cliente = {
     from: (tabela: string) => ({
@@ -35,7 +35,7 @@ function banco(atual: Record<string, unknown> = {}) {
         const q = {
           eq: () => q,
           maybeSingle: async () => {
-            if (tabela === "organizations") return { data: { country: "UA" }, error: null };
+            if (tabela === "organizations") return { data: { country: pais }, error: null };
             // A busca de duplicata pede só `id`; a da edição pede o documento atual.
             return { data: colunas === "id" ? null : atual, error: null };
           },
@@ -71,12 +71,12 @@ describe("empresa em organização ucraniana", () => {
     await createCompanyHandler(cliente, CTX, ID, {
       trade_name: "ФОП Тест",
       cnpj: "1759013776",
-      company_type: "sole_proprietor",
+      legal_nature: "sole_proprietor",
     });
     expect(gravado[0]).toMatchObject({
       cnpj: "1759013776",
       normalized_cnpj: "1759013776",
-      company_type: "sole_proprietor",
+      legal_nature: "sole_proprietor",
     });
     expect(enrichCompanyFromBrasilApi).not.toHaveBeenCalled();
   });
@@ -84,26 +84,40 @@ describe("empresa em organização ucraniana", () => {
   it("recusa РНОКПП em pessoa jurídica", async () => {
     const { cliente, gravado } = banco();
     await expect(
-      createCompanyHandler(cliente, CTX, ID, { cnpj: "1759013776", company_type: "legal_entity" }),
+      createCompanyHandler(cliente, CTX, ID, { cnpj: "1759013776", legal_nature: "legal_entity" }),
     ).rejects.toMatchObject({ status: 422 });
     expect(gravado).toHaveLength(0);
   });
 
   it("mudar só o tipo reconfere o número já gravado", async () => {
     const { cliente, gravado } = banco({
-      company_type: "legal_entity",
+      legal_nature: "legal_entity",
       normalized_cnpj: "32855961",
     });
     await expect(
-      patchCompanyHandler(cliente, CTX, ID, ID, { company_type: "sole_proprietor" }),
+      patchCompanyHandler(cliente, CTX, ID, ID, { legal_nature: "sole_proprietor" }),
     ).rejects.toMatchObject({ status: 422 });
     expect(gravado).toHaveLength(0);
   });
 
   it("mudar só o número confere pelo tipo já gravado", async () => {
-    const { cliente, gravado } = banco({ company_type: "sole_proprietor", normalized_cnpj: null });
+    const { cliente, gravado } = banco({ legal_nature: "sole_proprietor", normalized_cnpj: null });
     await patchCompanyHandler(cliente, CTX, ID, ID, { cnpj: "1759013776" });
     expect(gravado[0]).toMatchObject({ normalized_cnpj: "1759013776" });
+  });
+
+  it("texto da BrasilAPI em legal_nature não vale como tipo", async () => {
+    const { cliente, gravado } = banco({ legal_nature: "Sociedade Empresária Limitada" });
+    await patchCompanyHandler(cliente, CTX, ID, ID, { cnpj: "1759013776" });
+    expect(gravado[0]).toMatchObject({ normalized_cnpj: "1759013776" });
+  });
+
+  it("no Brasil o pedido não troca a natureza jurídica da BrasilAPI", async () => {
+    const { cliente, gravado } = banco({}, "BR");
+    await createCompanyHandler(cliente, CTX, ID, { trade_name: "A", legal_nature: "individual" });
+    await patchCompanyHandler(cliente, CTX, ID, ID, { trade_name: "B", legal_nature: "individual" });
+    expect(gravado).toHaveLength(2);
+    for (const linha of gravado) expect(linha).not.toHaveProperty("legal_nature");
   });
 
   it("a consulta à BrasilAPI é recusada antes de sair o número", async () => {

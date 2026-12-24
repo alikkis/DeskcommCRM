@@ -166,12 +166,26 @@ export interface EmpresaDoPais {
 export const TIPOS_DE_EMPRESA = ["legal_entity", "individual", "sole_proprietor"] as const;
 export type TipoDeEmpresa = (typeof TIPOS_DE_EMPRESA)[number];
 
+/**
+ * O tipo gravado em `companies.legal_nature`. A coluna é texto livre (no Brasil,
+ * a natureza jurídica que a BrasilAPI devolve): o que não é um dos tipos é `null`.
+ */
+export function tipoDeEmpresa(valor: unknown): TipoDeEmpresa | null {
+  return TIPOS_DE_EMPRESA.find((tipo) => tipo === valor) ?? null;
+}
+
 /** O nome de cada tipo na tela (chave de tradução). */
 export const ROTULO_DO_TIPO_DE_EMPRESA: Record<TipoDeEmpresa, string> = {
   legal_entity: "Pessoa jurídica",
   individual: "Pessoa física",
   sole_proprietor: "Empresário individual (ФОП)",
 };
+
+/** O rótulo do tipo gravado, ou o travessão quando não há tipo. */
+export function rotuloDoTipoGravado(valor: unknown): string {
+  const tipo = tipoDeEmpresa(valor);
+  return tipo ? ROTULO_DO_TIPO_DE_EMPRESA[tipo] : "—";
+}
 
 export interface RegistroDeEmpresaDoPais {
   /** `tipo` nulo (importação, API antiga): vale qualquer documento do país. */

@@ -19,9 +19,9 @@ export function CampoTipoDeEmpresa({
   const t = useT();
   return (
     <div className="grid gap-1.5">
-      <Label htmlFor="company_type">{t("Tipo de empresa")}</Label>
+      <Label htmlFor="legal_nature">{t("Tipo de empresa")}</Label>
       <select
-        id="company_type"
+        id="legal_nature"
         className="h-9 rounded-md border border-input bg-background px-3 text-sm"
         value={valor}
         onChange={(e) => onChange(e.target.value as TipoDeEmpresa)}
