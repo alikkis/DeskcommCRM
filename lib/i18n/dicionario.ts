@@ -26443,7 +26443,7 @@ export const DICIONARIO: Traducoes = {
   "Token do monobank": { es: "Token de monobank" },
   "O token está gravado cifrado. Deixe em branco para mantê-lo.": { es: "El token está guardado cifrado. Déjalo en blanco para mantenerlo." },
   "O token de produção sai de web.monobank.ua; o de teste, de api.monobank.ua.": { es: "El token de producción se obtiene en web.monobank.ua; el de prueba, en api.monobank.ua." },
-  "Emitir cheque fiscal (ПРРО)": { es: "Emitir ticket fiscal (ПРРО)" },
+  "Emitir cupom fiscal (ПРРО)": { es: "Emitir ticket fiscal (ПРРО)" },
   "Vale para o link de pagamento com cartão. Transferência por IBAN não passa por aqui.": { es: "Vale para el enlace de pago con tarjeta. La transferencia por IBAN no pasa por aquí." },
   "Nome do item no pagamento": { es: "Nombre del artículo en el pago" },
   "Código do item": { es: "Código del artículo" },

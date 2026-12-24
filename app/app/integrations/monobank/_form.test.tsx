@@ -20,7 +20,7 @@ describe("formulário do monobank", () => {
     render(<FormDaMono inicial={{ conectada: false, fiscal }} />);
 
     await userEvent.type(screen.getByLabelText("Token do monobank"), "tok-123");
-    await userEvent.click(screen.getByLabelText("Emitir cheque fiscal (ПРРО)"));
+    await userEvent.click(screen.getByLabelText("Emitir cupom fiscal (ПРРО)"));
     await userEvent.type(screen.getByLabelText("Códigos de imposto do Checkbox"), "8, 12");
     await userEvent.click(screen.getByRole("button", { name: "Conectar monobank" }));
 

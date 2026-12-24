@@ -17941,7 +17941,7 @@
   "Token do monobank": "Токен monobank",
   "O token está gravado cifrado. Deixe em branco para mantê-lo.": "Токен збережено в зашифрованому вигляді. Залиште поле порожнім, щоб не змінювати.",
   "O token de produção sai de web.monobank.ua; o de teste, de api.monobank.ua.": "Робочий токен беруть на web.monobank.ua, тестовий — на api.monobank.ua.",
-  "Emitir cheque fiscal (ПРРО)": "Видавати фіскальний чек (ПРРО)",
+  "Emitir cupom fiscal (ПРРО)": "Видавати фіскальний чек (ПРРО)",
   "Vale para o link de pagamento com cartão. Transferência por IBAN não passa por aqui.": "Стосується посилання на оплату карткою. Оплата за IBAN сюди не входить.",
   "Nome do item no pagamento": "Назва товару чи послуги в оплаті",
   "Código do item": "Код товару",
@@ -17979,6 +17979,5 @@
   "Reconecte o número usado na sincronização para continuar de onde parou.": "Підключіть знову номер, який використовувався для синхронізації, щоб продовжити з того самого місця.",
   "Este contato já tem uma conversa em atendimento na equipe. Peça a um gerente para passá-la a você.": "З цим контактом уже веде розмову хтось із команди. Попросіть менеджера передати її вам.",
   "preço em centavos inválido (\"{valor}\") — use um número inteiro não negativo": "некоректна ціна в копійках («{valor}») — вкажіть ціле невід’ємне число",
-  "Propõe um aprendizado que vale para todos os atendimentos, marcado como escrito pelo assistente. Ele só passa a valer depois que uma pessoa aprova, na tela Memória, a não ser que a empresa tenha desligado essa aprovação. Pode ter prazo: a anotação com data de validade deixa de ser lida sozinha depois dela.": "Пропонує урок, що діє для всіх розмов із клієнтами, з позначкою, що його написав асистент. Він почне діяти лише після того, як людина схвалить його на екрані «Пам’ять», якщо компанія не вимкнула це схвалення. Може мати строк: після вказаної дати нотатку більше не читають.",
-  "monobank": "monobank"
+  "Propõe um aprendizado que vale para todos os atendimentos, marcado como escrito pelo assistente. Ele só passa a valer depois que uma pessoa aprova, na tela Memória, a não ser que a empresa tenha desligado essa aprovação. Pode ter prazo: a anotação com data de validade deixa de ser lida sozinha depois dela.": "Пропонує урок, що діє для всіх розмов із клієнтами, з позначкою, що його написав асистент. Він почне діяти лише після того, як людина схвалить його на екрані «Пам’ять», якщо компанія не вимкнула це схвалення. Може мати строк: після вказаної дати нотатку більше не читають."
 }

@@ -79,7 +79,7 @@ export function FormDaMono({ inicial }: { inicial: { conectada: boolean; fiscal:
 
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={fiscal.ativa} onChange={(e) => setFiscal({ ...fiscal, ativa: e.target.checked })} />
-        {t("Emitir cheque fiscal (ПРРО)")}
+        {t("Emitir cupom fiscal (ПРРО)")}
       </label>
       <p className="text-xs text-muted-foreground">
         {t("Vale para o link de pagamento com cartão. Transferência por IBAN não passa por aqui.")}

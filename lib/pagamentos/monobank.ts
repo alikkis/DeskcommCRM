@@ -45,7 +45,7 @@ export interface EntradaDaFatura {
   /** O que o cliente lê na tela de pagamento. */
   destino: string;
   urlDoAviso: string;
-  /** A cesta do cheque fiscal (ПРРО); o banco a exige quando a fiscalização está ligada. */
+  /** A cesta do cupom fiscal (ПРРО); o banco a exige quando a fiscalização está ligada. */
   itens?: ItemDaCesta[];
 }
 
