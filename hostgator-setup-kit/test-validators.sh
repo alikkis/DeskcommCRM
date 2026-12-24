@@ -787,7 +787,10 @@ sim_ok "si (español)"            sim "si"
 sim_ok "sí com acento"           sim "sí"
 sim_ok "Sí maiúsculo"            sim "Sí"
 sim_ok "SÍ em caixa alta"        sim "SÍ"
+sim_ok "так (українською)"       sim "так"
+sim_ok "Т maiúsculo cirílico"   sim "Т"
 sim_ok "espaço em volta"         sim "  s  "
+sim_ok "ні é não"                nao "ні"
 sim_ok "Enter (vazio) é não"     nao ""
 sim_ok "n"                       nao "n"
 sim_ok "nao"                     nao "nao"
@@ -813,6 +816,7 @@ for arquivo in install.sh _common.sh; do
   gemea_ok "$arquivo" "S"      sim
   gemea_ok "$arquivo" "sim"    sim
   gemea_ok "$arquivo" "sí"     sim
+  gemea_ok "$arquivo" "так"    sim
   gemea_ok "$arquivo" "nao"    nao
   gemea_ok "$arquivo" ""       nao
 done
