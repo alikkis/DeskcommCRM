@@ -162,7 +162,22 @@ export async function getCompanyHandler(supabase: SB, ctx: HandlerCtx, id: strin
     contacts = cts ?? [];
   }
 
-  return { company: data, people: links, contacts };
+  // Contatos ligados DIRETO à empresa (`contacts.company_id`: prospecção e
+  // "Transformar em empresa"). Quem já aparece sob uma pessoa daqui não se repete.
+  // Anonimizado e pessoal ficam de fora, como no card do funil e na lista.
+  const { data: diretos } = await supabase
+    .from("contacts")
+    .select("id, person_id, phone_number, display_name, name, email, is_blocked")
+    .eq("organization_id", ctx.organization_id)
+    .eq("company_id", id)
+    .eq("is_anonymized", false)
+    .eq("is_personal", false)
+    .is("is_merged_into", null);
+  const direct_contacts = (diretos ?? []).filter(
+    (c) => !c.person_id || !personIds.includes(c.person_id as string),
+  );
+
+  return { company: data, people: links, contacts, direct_contacts };
 }
 
 export async function createCompanyHandler(
@@ -254,6 +269,7 @@ export async function patchCompanyHandler(
     if (k === "enrich" || k === "cnpj") continue;
     if (v !== undefined) patch[k] = v === "" ? null : v;
   }
+  let anterior: { cnpj: string | null; normalized_cnpj: string | null } | undefined;
   const perfil =
     body.cnpj !== undefined || body.company_type !== undefined || body.enrich
       ? await perfilDaOrganizacao(supabase, ctx.organization_id)
@@ -261,11 +277,12 @@ export async function patchCompanyHandler(
   if (perfil && (body.cnpj !== undefined || body.company_type !== undefined)) {
     let tipo: TipoDeEmpresa | null = body.company_type ?? null;
     let valor = body.cnpj;
-    // Onde o documento depende do tipo, a metade que não veio sai da linha gravada.
-    if (perfil.empresa.registro && (body.cnpj === undefined || body.company_type === undefined)) {
+    // A linha gravada: trocar o número precisa dela (enriquecimento e concorrência), e
+    // onde o documento depende do tipo, a metade que não veio sai dela.
+    if (body.cnpj !== undefined || perfil.empresa.registro) {
       const { data: atual, error: falha } = await supabase
         .from("companies")
-        .select("company_type, normalized_cnpj")
+        .select("cnpj, normalized_cnpj, company_type")
         .eq("organization_id", ctx.organization_id)
         .eq("id", id)
         .maybeSingle();
@@ -273,23 +290,40 @@ export async function patchCompanyHandler(
       if (!atual) err(ctx, 404, "not_found", "Empresa não encontrada.");
       if (body.company_type === undefined) tipo = (atual.company_type as TipoDeEmpresa) ?? null;
       if (body.cnpj === undefined) valor = atual.normalized_cnpj as string | null;
+      else anterior = atual;
     }
     const conferido = valor ? conferirNumeroDaEmpresa(perfil, tipo, valor) : null;
     if (conferido && !conferido.ok) err(ctx, 422, "validation_failed", conferido.mensagem);
-    if (body.cnpj !== undefined) {
+    if (anterior) {
+      const normalized = conferido?.ok ? conferido.normalizado : null;
       patch.cnpj = conferido?.ok ? conferido.exibicao : null;
-      patch.normalized_cnpj = conferido?.ok ? conferido.normalizado : null;
+      patch.normalized_cnpj = normalized;
+      if (anterior.normalized_cnpj !== normalized || (normalized === null && anterior.cnpj !== null)) {
+        patch.enrichment_status = "pending";
+        patch.enrichment_error = null;
+        patch.enriched_at = null;
+        patch.brasilapi_raw = null;
+      }
     }
   }
 
-  const { data, error } = await supabase
+  let query = supabase
     .from("companies")
     .update(patch)
     .eq("organization_id", ctx.organization_id)
-    .eq("id", id)
-    .select(SELECT)
-    .maybeSingle();
+    .eq("id", id);
+  if (anterior) {
+    // A competing document edit must not invalidate the enrichment reset decision.
+    if (anterior.normalized_cnpj == null) {
+      query = query.is("normalized_cnpj", null);
+      query = anterior.cnpj == null ? query.is("cnpj", null) : query.eq("cnpj", anterior.cnpj);
+    } else {
+      query = query.eq("normalized_cnpj", anterior.normalized_cnpj);
+    }
+  }
+  const { data, error } = await query.select(SELECT).maybeSingle();
   if (error) err(ctx, 500, "internal_error", error.message);
+  if (!data && anterior) err(ctx, 409, "conflict", "A configuração mudou. Recarregue a página e tente novamente.");
   if (!data) err(ctx, 404, "not_found", "Empresa não encontrada.");
 
   await audit({

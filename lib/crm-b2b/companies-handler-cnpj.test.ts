@@ -75,10 +75,15 @@ function bancoDeCriacao() {
 /** Banco falso do UPDATE: registra o patch e devolve a linha atualizada. */
 function bancoDePatch() {
   const atualizacoes: Array<Record<string, unknown>> = [];
-  const semPais = { eq: () => semPais, maybeSingle: async () => ({ data: null, error: null }) };
   const banco = {
     from: () => ({
-      select: () => semPais,
+      select: () => {
+        const consulta = {
+          eq: () => consulta,
+          maybeSingle: async () => ({ data: { cnpj: NUMERICO_FORMATADO, normalized_cnpj: NUMERICO }, error: null }),
+        };
+        return consulta;
+      },
       update: (dados: Record<string, unknown>) => {
         atualizacoes.push(dados);
         const consulta = {

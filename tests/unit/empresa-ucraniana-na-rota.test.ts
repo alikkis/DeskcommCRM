@@ -52,6 +52,8 @@ function banco(atual: Record<string, unknown> = {}) {
         gravado.push(d);
         const q = {
           eq: () => q,
+          // A trava de concorrência da troca de número filtra pelo valor anterior.
+          is: () => q,
           select: () => ({ maybeSingle: async () => ({ data: { id: ID, ...d }, error: null }) }),
         };
         return q;
