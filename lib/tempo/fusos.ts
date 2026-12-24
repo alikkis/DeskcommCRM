@@ -102,6 +102,7 @@ export const FUSOS_DO_ONBOARDING: { id: string; cidade: string }[] = [
   { id: "Europe/Lisbon", cidade: "Lisboa" },
   { id: "Europe/Madrid", cidade: "Madri" },
   { id: "Europe/Rome", cidade: "Roma" },
+  { id: "Europe/Kyiv", cidade: "Kyiv (Ucrânia)" },
   { id: "America/New_York", cidade: "Nova York" },
   { id: "America/Los_Angeles", cidade: "Los Angeles" },
   { id: "Asia/Beirut", cidade: "Beirute" },
