@@ -43,6 +43,7 @@ import {
   naoInformadoPelo,
 } from "@/lib/legal/art15";
 import { PAIS_PADRAO, PERFIS_DO_PAIS } from "@/lib/legal/perfil-do-pais";
+import { FONTE_DO_PDF } from "@/lib/pdf/fonte";
 
 import type { ExportPayload } from "./export-collector";
 
@@ -84,7 +85,7 @@ const styles = StyleSheet.create({
   page: {
     padding: 36,
     fontSize: 10,
-    fontFamily: "Helvetica",
+    fontFamily: FONTE_DO_PDF,
     color: "#1f2937",
   },
   header: {

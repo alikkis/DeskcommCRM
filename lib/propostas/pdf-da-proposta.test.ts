@@ -227,4 +227,26 @@ describe("montarPdfDaProposta — o custo do catálogo não chega ao cliente", (
     expect(enviado).toContain("Licença");
     expect(enviado).toContain("10000");
   });
+
+  it("o documento sai no idioma da ORGANIZAÇÃO, não no de quem clicou", async () => {
+    const admin = montarAdmin();
+    const from = admin.from.getMockImplementation()!;
+    admin.from.mockImplementation(((tabela: string) =>
+      tabela === "organizations"
+        ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { locale: "en" } }) }) }) }
+        : from(tabela)) as never);
+    await montarPdfDaProposta(admin as never, ORG_ID, propostaBase("site"), {
+      numero: 1, ano: 2026, t: () => "texto de quem clicou",
+    });
+    expect(mocks.renderDocumentoPdf).toHaveBeenCalledWith(expect.objectContaining({ idioma: "en" }));
+  });
+
+  it("proposta em hryvnia sai em ucraniano, inclusive a pendência dentro das seções", async () => {
+    await montarPdfDaProposta(montarAdmin() as never, ORG_ID, { ...propostaBase("site"), moeda: "UAH" }, {
+      numero: 1, ano: 2026, t: (texto: string) => texto,
+    });
+    const enviado = mocks.renderDocumentoPdf.mock.calls[0][0];
+    expect(enviado.idioma).toBe("uk");
+    expect(enviado.secoes[0].body).toBe("Projeto: [буде визначено]");
+  });
 });

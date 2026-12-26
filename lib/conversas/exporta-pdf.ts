@@ -42,6 +42,7 @@ import React from "react";
 import { rotuloDoContato, type ContatoNomeavel } from "@/lib/contacts/rotulo-do-contato";
 import { logger } from "@/lib/logger";
 import { lerRemetenteDeGrupo, rotuloDoRemetente } from "@/lib/messaging/remetente-de-grupo";
+import { FONTE_DO_PDF } from "@/lib/pdf/fonte";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
 import { marcaDaOrganizacaoParaPdf, type MarcaDaOrganizacaoParaPdf } from "@/lib/propostas/marca-da-organizacao-para-pdf";
@@ -338,7 +339,7 @@ async function lerOrganizacao(db: SupabaseClient, orgId: string): Promise<Organi
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 32, paddingBottom: 48, fontSize: 10 },
+  page: { fontFamily: FONTE_DO_PDF, padding: 32, paddingBottom: 48, fontSize: 10 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 4 },
   cabecalhoTexto: { flex: 1, paddingRight: 12 },
   titulo: { fontSize: 16, fontWeight: 700 },

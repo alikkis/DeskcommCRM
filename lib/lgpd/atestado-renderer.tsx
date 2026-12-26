@@ -37,6 +37,7 @@ import {
   type AlgoritmoDoCodigo,
   type DadosDoAtestado,
 } from "@/lib/lgpd/atestado-de-anonimizacao";
+import { FONTE_DO_PDF } from "@/lib/pdf/fonte";
 
 export interface PropsDoAtestado {
   dados: DadosDoAtestado;
@@ -46,17 +47,17 @@ export interface PropsDoAtestado {
 }
 
 const styles = StyleSheet.create({
-  page: { paddingVertical: 44, paddingHorizontal: 44, fontSize: 9.5, fontFamily: "Helvetica", color: "#111111" },
+  page: { paddingVertical: 44, paddingHorizontal: 44, fontSize: 9.5, fontFamily: FONTE_DO_PDF, color: "#111111" },
   header: { borderBottomWidth: 1, borderBottomColor: "#111111", paddingBottom: 10, marginBottom: 14 },
-  title: { fontSize: 15, fontFamily: "Helvetica-Bold", marginBottom: 4 },
+  title: { fontSize: 15, fontWeight: 700, marginBottom: 4 },
   subtitle: { fontSize: 8.5, color: "#444444" },
   section: { marginBottom: 12 },
-  sectionTitle: { fontSize: 10, fontFamily: "Helvetica-Bold", marginBottom: 5, textTransform: "uppercase" },
+  sectionTitle: { fontSize: 10, fontWeight: 700, marginBottom: 5, textTransform: "uppercase" },
   row: { flexDirection: "row", marginBottom: 2.5 },
   label: { width: 132, color: "#444444" },
   value: { flex: 1 },
   declaracao: { lineHeight: 1.5, textAlign: "justify" },
-  destaque: { fontFamily: "Helvetica-Bold" },
+  destaque: { fontWeight: 700 },
   caixa: { borderWidth: 1, borderColor: "#111111", padding: 8, marginTop: 4 },
   caixaTitulo: { fontSize: 8, color: "#444444", marginBottom: 3, textTransform: "uppercase" },
   codigo: { fontSize: 13, fontFamily: "Courier-Bold", letterSpacing: 1, marginBottom: 3 },

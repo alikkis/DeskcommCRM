@@ -60,6 +60,12 @@ describe("montarDadosDoDocumento — preço, prazo e validade (nunca vêm do bri
     expect(total).toBe("R$ 2.500,00");
   });
 
+  it("em hryvnia o total dentro do texto diz grn, sem símbolo", () => {
+    const dados = montarDadosDoDocumento({ ...PROPOSTA_BASE, moeda: "UAH" }, null);
+    const total = (dados.investment as { total_formatted: string }).total_formatted.replace(/[\u00a0\u202f]/g, " ");
+    expect(total).toBe("2 500,00 грн");
+  });
+
   it("schedule.estimated_days vem de prazo_dias_uteis, mesmo se o briefing tentar mandar outro valor", () => {
     const dados = montarDadosDoDocumento(
       { ...PROPOSTA_BASE, briefing_json: { schedule: { estimated_days: 999 } } },

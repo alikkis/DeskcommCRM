@@ -16489,5 +16489,13 @@
   "Mensagem apagada · ver": "Message deleted · view",
   "Trazendo o arquivo do WhatsApp…": "Fetching file from WhatsApp…",
   "Veja no WhatsApp do celular.": "Check WhatsApp on your phone.",
-  "O arquivo não está no CRM. Veja no WhatsApp do celular.": "The file isn't in the CRM. Check WhatsApp on your phone."
+  "O arquivo não está no CRM. Veja no WhatsApp do celular.": "The file isn't in the CRM. Check WhatsApp on your phone.",
+  "Proposta {numero}": "Proposal {numero}",
+  "Para: {nome}": "To: {nome}",
+  "Válida até {data}": "Valid until {data}",
+  "Proposta comercial": "Business proposal",
+  "Prévia — sem número": "Preview — no number",
+  "[a definir]": "[to be defined]",
+  "Sem IVA": "VAT not applied",
+  "Total de itens: {n}, no valor de {valor} UAH.": "Total items: {n}, amounting to UAH {valor}."
 }
