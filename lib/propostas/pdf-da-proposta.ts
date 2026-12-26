@@ -17,7 +17,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { farejarTipo, TAMANHO_MAXIMO_DA_FOTO } from "@/lib/catalogo/fotos";
 import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { traduzir } from "@/lib/i18n/dicionario";
-import { idiomaDoAviso } from "@/lib/i18n/idioma-do-aviso";
 import { baixarMidiaExterna } from "@/lib/messaging/media/nota-de-voz-por-url";
 import {
   montarDocumentoDaProposta,
@@ -26,6 +25,7 @@ import {
 } from "./documento/documento-da-proposta";
 import { renderDocumentoPdf } from "./documento/pdf-do-documento";
 import { A_DEFINIR } from "./documento/variaveis";
+import { idiomaDoDocumento } from "./idioma-do-documento";
 import { marcaDaOrganizacaoParaPdf } from "./marca-da-organizacao-para-pdf";
 
 /** A proposta como o PDF a lê — as colunas que `crm_proposals` precisa entregar. */
@@ -192,10 +192,7 @@ export async function montarPdfDaProposta(
     imagemUrl: it.product_id ? (imagensPorProduto.get(it.product_id) ?? null) : null,
   }));
 
-  // Quem lê o arquivo é o CLIENTE: ele sai no idioma da organização, não no de
-  // quem clicou em enviar. Em hryvnia é sempre ucraniano, porque o fecho (sem
-  // imposto, contagem, valor por extenso) só existe nessa língua.
-  const idioma = proposta.moeda === "UAH" ? "uk" : await idiomaDoAviso(admin, orgId);
+  const idioma = await idiomaDoDocumento(admin, orgId, proposta.moeda);
   const tDoDocumento = (texto: string) => traduzir(texto, idioma);
 
   const buffer = await renderDocumentoPdf({

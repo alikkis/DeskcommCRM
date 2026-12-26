@@ -1,7 +1,10 @@
 // lib/propostas/modelos/catalogo-da-organizacao.ts
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { idiomaDoAviso } from "@/lib/i18n/idioma-do-aviso";
+
 import { MODELOS_BASE } from "./catalogo-base";
+import { rotuloDoModelo } from "./no-idioma";
 import { ROTULO_DO_MODELO } from "./rotulos";
 
 export type OrigemDoModelo = "plataforma" | "personalizado" | "empresa";
@@ -42,17 +45,21 @@ export async function listarModelosDaOrganizacao(db: SupabaseClient, organizatio
   const porSlug = new Map(linhas.map((l) => [l.slug, l]));
   const contar = (s: unknown) => (Array.isArray(s) ? s.length : 0);
 
-  const ocultos = await lerSlugsOcultos(db, organizationId);
+  const [ocultos, idioma] = await Promise.all([
+    lerSlugsOcultos(db, organizationId),
+    idiomaDoAviso(db, organizationId),
+  ]);
 
   const daPlataforma: ModeloListado[] = Object.keys(ROTULO_DO_MODELO).map((slug) => {
     const copia = porSlug.get(slug);
     const base = MODELOS_BASE[slug]!;
+    const rotulo = rotuloDoModelo(slug, idioma)!;
     // Só modelo da plataforma/personalizado pode ser oculto — o da empresa se
     // remove pela tela, nunca se desliga por slug.
     const oculto = ocultos.has(slug);
     return copia
-      ? { slug, nome: copia.nome?.trim() || ROTULO_DO_MODELO[slug]!, origem: "personalizado", secoes: contar(copia.sections), version: copia.version, oculto }
-      : { slug, nome: ROTULO_DO_MODELO[slug]!, origem: "plataforma", secoes: base.sections.length, version: base.version, oculto };
+      ? { slug, nome: copia.nome?.trim() || rotulo, origem: "personalizado", secoes: contar(copia.sections), version: copia.version, oculto }
+      : { slug, nome: rotulo, origem: "plataforma", secoes: base.sections.length, version: base.version, oculto };
   });
 
   const daEmpresa: ModeloListado[] = linhas

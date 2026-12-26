@@ -33,6 +33,8 @@ interface MundoOpts {
   papel?: keyof typeof ROLE_RANK;
   copiaAtiva?: Record<string, unknown> | null;
   maiorVersao?: number | null;
+  /** idioma da organização */
+  locale?: string;
 }
 
 function montarMundo(opts: MundoOpts = {}) {
@@ -68,7 +70,10 @@ function montarMundo(opts: MundoOpts = {}) {
     return { eq: () => ({ eq: () => Promise.resolve({ error: null }) }) };
   };
 
-  const admin = { from: vi.fn(() => cadeia) };
+  const organizacao = {
+    select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { locale: opts.locale ?? null } }) }) }),
+  };
+  const admin = { from: vi.fn((tabela: string) => (tabela === "organizations" ? organizacao : cadeia)) };
   mocks.createAdminClient.mockReturnValue(admin);
 
   return { atualizado: () => atualizado };
@@ -107,6 +112,13 @@ describe("GET /api/v1/settings/proposal-templates/[slug]", () => {
     const res = await GET(new Request("http://x") as never, ctx("ecommerce"));
     expect(res.status).toBe(200);
     expect(await corpo(res)).toMatchObject({ data: { origem: "plataforma" } });
+  });
+
+  it("organização em ucraniano lê o modelo da plataforma em ucraniano", async () => {
+    montarMundo({ papel: "viewer", copiaAtiva: null, locale: "uk" });
+    const { data } = await corpo(await GET(new Request("http://x") as never, ctx("ecommerce")));
+    expect(data?.nome).toBe("Інтернет-магазин");
+    expect((data?.sections as Array<{ id: string; title: string }>).find((s) => s.id === "investment")?.title).toBe("Умови оплати");
   });
 
   it("slug inexistente → 404", async () => {

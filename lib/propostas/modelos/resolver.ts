@@ -1,6 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { MODELOS_BASE } from "./catalogo-base";
+import { idiomaDoAviso } from "@/lib/i18n/idioma-do-aviso";
+import type { Idioma } from "@/lib/i18n/idiomas";
+
+import { modeloDaPlataforma } from "./no-idioma";
 import type { ModeloBase, SecaoDoModelo } from "./tipos";
 
 export type ModeloResolvido = ModeloBase & { origem: "organizacao" | "base" };
@@ -40,11 +43,15 @@ function mapeiaSecoes(linhas: LinhaDeModelo["sections"]): SecaoDoModelo[] {
  * catálogo do código. Sem os dois, `null` — quem chama decide o que mostrar;
  * este resolvedor não lança para "modelo não encontrado", que não é erro de
  * sistema.
+ *
+ * `idioma` é o do documento; sem ele, vale o da organização. Só o catálogo do
+ * código muda com ele — a cópia é texto da organização e sai como está.
  */
 export async function resolverModelo(
   db: SupabaseClient,
   organizationId: string,
   slug: string,
+  idioma?: Idioma,
 ): Promise<ModeloResolvido | null> {
   const { data } = await db
     .from("proposal_templates")
@@ -67,13 +74,6 @@ export async function resolverModelo(
     };
   }
 
-  // Achado Important da revisão final da M0: `MODELOS_BASE[slug]` sozinho
-  // devolve propriedades HERDADAS de Object.prototype para slugs como
-  // "constructor" ou "toString" — um objeto sem slug/version/sections,
-  // travestido de modelo encontrado. `Object.hasOwn` restringe à própria
-  // chave do catálogo.
-  if (!Object.hasOwn(MODELOS_BASE, slug)) return null;
-  // hasOwn acima já prova que a chave existe — o índice do TS não sabe disso.
-  const base = MODELOS_BASE[slug]!;
-  return { ...base, origem: "base" };
+  const base = modeloDaPlataforma(slug, idioma ?? (await idiomaDoAviso(db, organizationId)));
+  return base ? { ...base, origem: "base" } : null;
 }

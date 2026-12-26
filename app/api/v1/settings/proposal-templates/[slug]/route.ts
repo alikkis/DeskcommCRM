@@ -9,7 +9,9 @@ import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 import { traduzir } from "@/lib/i18n/dicionario";
+import { idiomaDoAviso } from "@/lib/i18n/idioma-do-aviso";
 import { MODELOS_BASE } from "@/lib/propostas/modelos/catalogo-base";
+import { modeloDaPlataforma, rotuloDoModelo } from "@/lib/propostas/modelos/no-idioma";
 import { ROTULO_DO_MODELO } from "@/lib/propostas/modelos/rotulos";
 import { validarModelo } from "@/lib/propostas/modelos/validar-modelo";
 import { proximaVersao, secaoSchema, secoesParaGravar } from "@/lib/propostas/modelos/gravacao";
@@ -80,10 +82,11 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
       { requestId },
     );
   }
-  if (Object.hasOwn(MODELOS_BASE, slug)) {
-    const base = MODELOS_BASE[slug]!;
+  const idiomaDaOrg = await idiomaDoAviso(admin, authz.organizationId);
+  const base = modeloDaPlataforma(slug, idiomaDaOrg);
+  if (base) {
     return ok(
-      { slug, nome: ROTULO_DO_MODELO[slug] ?? slug, descricao: null, origem: "plataforma", version: base.version, sections: base.sections, sectionOrder: base.sectionOrder },
+      { slug, nome: rotuloDoModelo(slug, idiomaDaOrg) ?? slug, descricao: null, origem: "plataforma", version: base.version, sections: base.sections, sectionOrder: base.sectionOrder },
       { requestId },
     );
   }

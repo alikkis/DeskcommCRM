@@ -2,6 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { fusoDaOrganizacao } from "../data-no-fuso";
+import { idiomaDoDocumento } from "../idioma-do-documento";
 import { resolverModelo, type ModeloResolvido } from "../modelos/resolver";
 import { montarDadosDoDocumento, type ContatoParaDocumento, type DadosDaPropostaParaDocumento } from "./montar-dados";
 import { lerNegocioDoDocumento } from "./negocio-do-documento";
@@ -88,7 +89,12 @@ export async function montarDocumentoDaProposta(
   contato: ContatoParaDocumento | null,
 ): Promise<DocumentoDaProposta | null> {
   if (!proposta.template_slug) return null;
-  const modelo = await resolverModelo(db, organizationId, proposta.template_slug);
+  const modelo = await resolverModelo(
+    db,
+    organizationId,
+    proposta.template_slug,
+    await idiomaDoDocumento(db, organizationId, proposta.moeda),
+  );
   if (!modelo) return null;
 
   // A leitura do card é de APOIO: `null` (sem `lead_id`, sem linha, banco
