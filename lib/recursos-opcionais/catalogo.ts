@@ -255,6 +255,10 @@ const TEXTO_DO_MODULO: Record<ModuloOpcional, { nome: string; oQueFaz: string }>
     nome: "Loja Integrada",
     oQueFaz: "Os pedidos da Loja Integrada entram no CRM e mudam de status quando a loja avisa que foram pagos, enviados ou cancelados.",
   },
+  woocommerce: {
+    nome: "WooCommerce",
+    oQueFaz: "Os pedidos da loja WooCommerce entram no CRM, ligados ao contato, e disparam automações quando são criados, pagos ou enviados.",
+  },
   yampi: {
     nome: "Conector nativo Yampi",
     oQueFaz:

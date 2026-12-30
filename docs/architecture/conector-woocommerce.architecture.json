@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Conector do WooCommerce",
+    "subtitle": "Módulo opcional: webhook assinado por HMAC, pedido gravado como external sem dado pessoal, contato por telefone E.164 ou e-mail, gatilhos de automação",
+    "output": "conector-woocommerce.html",
+    "quality_profile": "standard"
+  },
+  "lanes": [
+    { "id": "loja", "label": "Loja WooCommerce" },
+    { "id": "operador", "label": "Operação" },
+    { "id": "servidor", "label": "Servidor" },
+    { "id": "banco", "label": "Persistência" }
+  ],
+  "mainPath": ["webhook", "receptor", "arquivo", "evento", "worker", "pedido", "gatilho"],
+  "nodes": [
+    { "id": "tela", "lane": "operador", "col": 1, "type": "frontend", "label": "Integrações › WooCommerce — URL com token e segredo do webhook" },
+    { "id": "webhook", "lane": "loja", "col": 1, "type": "external", "label": "Webhooks «pedido criado» e «pedido atualizado» (API v3)" },
+    { "id": "receptor", "lane": "servidor", "col": 2, "type": "route", "label": "POST /api/v1/webhooks/woocommerce/<token> — módulo, assinatura HMAC-SHA256, ping do cadastro" },
+    { "id": "arquivo", "lane": "banco", "col": 3, "type": "database", "label": "webhook_events_log — corpo cru, com retenção" },
+    { "id": "evento", "lane": "banco", "col": 4, "type": "database", "label": "event_log — woocommerce.order_*, só o ponteiro" },
+    { "id": "worker", "lane": "servidor", "col": 5, "type": "service", "label": "woocommerce-order-worker — contato, régua da LGPD, status sem voltar" },
+    { "id": "pedido", "lane": "banco", "col": 6, "type": "database", "label": "orders (external, woocommerce:<id>) via fn_woocommerce_gravar_pedido" },
+    { "id": "gatilho", "lane": "servidor", "col": 7, "type": "service", "label": "Motor de automações: order.created, order.paid, order.payment_refused, order.tracking_updated" },
+    { "id": "inbox", "lane": "operador", "col": 7, "type": "frontend", "label": "Inbox: pedidos do contato no painel lateral; agente via crm_list_contact_orders" }
+  ],
+  "edges": [
+    { "from": "tela", "to": "webhook", "label": "URL e segredo colados na loja" },
+    { "from": "webhook", "to": "receptor", "label": "pedido assinado" },
+    { "from": "receptor", "to": "arquivo", "label": "corpo" },
+    { "from": "receptor", "to": "evento", "label": "emit_event" },
+    { "from": "evento", "to": "worker", "label": "dreno" },
+    { "from": "arquivo", "to": "worker", "label": "lê o corpo" },
+    { "from": "worker", "to": "pedido", "label": "grava" },
+    { "from": "worker", "to": "gatilho", "label": "gatilhos do contato" },
+    { "from": "pedido", "to": "inbox", "label": "lista de pedidos" }
+  ]
+}

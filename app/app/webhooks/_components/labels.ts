@@ -224,11 +224,12 @@ export const CAPACIDADE_DO_GATILHO: Partial<Record<TriggerEvent, CapacidadeDaOrg
   "hotelaria.data_da_estadia": "hotelaria",
 };
 
-export const MODULO_DO_GATILHO: Partial<Record<TriggerEvent, ModuloOpcional>> = {
-  "order.created": "yampi",
-  "order.paid": "yampi",
-  "order.payment_refused": "yampi",
-  "order.tracking_updated": "yampi",
+/** Lista = basta UM deles ligado (dois conectores emitem o mesmo gatilho). */
+export const MODULO_DO_GATILHO: Partial<Record<TriggerEvent, ModuloOpcional | ModuloOpcional[]>> = {
+  "order.created": ["yampi", "woocommerce"],
+  "order.paid": ["yampi", "woocommerce"],
+  "order.payment_refused": ["yampi", "woocommerce"],
+  "order.tracking_updated": ["yampi", "woocommerce"],
   "cart.abandoned": "yampi",
   "pagamento.pago": "link_de_pagamento",
   "pagamento.a_conferir": "link_de_pagamento",
@@ -249,7 +250,7 @@ export function gatilhoOferecido(
     return false;
   }
   const modulo = MODULO_DO_GATILHO[ev];
-  if (modulo && ev !== atual && !(modulosLigados ?? []).includes(modulo)) {
+  if (modulo && ev !== atual && ![modulo].flat().some((m) => (modulosLigados ?? []).includes(m))) {
     return false;
   }
   return true;

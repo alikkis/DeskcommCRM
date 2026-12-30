@@ -65,6 +65,7 @@ import { mediaPersistHandler } from "@/workers/media-persist-worker.handler";
 import { ragIndexerHandler } from "@/workers/rag-indexer.handler";
 import { lojaIntegradaOrderHandler } from "@/workers/loja-integrada-order.handler";
 import { nuvemshopOrderHandler } from "@/workers/nuvemshop-order.handler";
+import { woocommerceOrderHandler } from "@/workers/woocommerce-order.handler";
 import { yampiOrderHandler } from "@/workers/yampi-order.handler";
 
 const RODA: EventHandler[] = [
@@ -103,6 +104,8 @@ const RODA: EventHandler[] = [
   // Conector nativo da Yampi: entrada do webhook materializada em `orders`,
   // mesma regra da Nuvemshop (sem saída para o cliente).
   yampiOrderHandler,
+  // Conector do WooCommerce: a mesma entrada de webhook materializada no banco.
+  woocommerceOrderHandler,
 ];
 
 const PULA: EventHandler[] = [

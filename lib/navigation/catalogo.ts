@@ -929,6 +929,16 @@ export const NAV_CATALOG = [
     modulo: "loja_integrada",
   },
   {
+    href: "/app/integrations/woocommerce",
+    label: "WooCommerce",
+    description: "Conecte a loja WooCommerce para os pedidos entrarem no CRM.",
+    icon: "Storefront",
+    group: "crm",
+    section: "O dia a dia da venda",
+    minRole: "admin",
+    modulo: "woocommerce",
+  },
+  {
     href: "/app/integrations/yampi",
     label: "Yampi",
     description: "Conector nativo de checkout Yampi (pedidos, PIX pendente, rastreio e carrinho abandonado).",

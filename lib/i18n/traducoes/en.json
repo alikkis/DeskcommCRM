@@ -16729,5 +16729,15 @@
   "Pausa da IA atualizada.": "AI pause updated.",
   "Não pausar a IA antes da primeira resposta do lead": "Don't pause the AI before the lead's first reply",
   "Ligada, a mensagem que você manda do celular numa conversa de campanha não desliga a IA enquanto o lead não respondeu — a abordagem não fica sem resposta automática. Desligada (padrão), a IA pausa por 60 minutos a cada mensagem sua, como sempre.": "When on, a message you send from your phone in a campaign conversation doesn't turn off the AI until the lead has replied, so the outreach still gets automatic replies. When off (default), the AI pauses for 60 minutes after each message you send, as usual.",
-  "Salvar pausa da IA": "Save AI pause"
+  "Salvar pausa da IA": "Save AI pause",
+  "Os pedidos da loja WooCommerce entram no CRM, ligados ao contato pelo telefone ou e-mail, e podem disparar mensagens em": "Orders from the WooCommerce store reach the CRM, linked to the contact by phone or email, and can trigger messages in",
+  "Loja desconectada.": "Store disconnected.",
+  "URL de entrega do webhook": "Webhook delivery URL",
+  "Na loja, abra WooCommerce › Configurações › Avançado › Webhooks e crie dois webhooks ativos, com esta URL e o mesmo segredo: tópico «Pedido criado» e tópico «Pedido atualizado», versão da API v3.": "In the store, open WooCommerce › Settings › Advanced › Webhooks and create two active webhooks with this URL and the same secret: topic “Order created” and topic “Order updated”, API version v3.",
+  "Gere um segredo, salve e cole o mesmo valor no campo «Segredo» dos webhooks da loja. Depois de sair desta tela ele não aparece de novo.": "Generate a secret, save, and paste the same value into the “Secret” field of the store webhooks. Once you leave this screen it is not shown again.",
+  "Conectar loja": "Connect store",
+  "WooCommerce": "WooCommerce",
+  "Conecte a loja WooCommerce para os pedidos entrarem no CRM.": "Connect the WooCommerce store so its orders reach the CRM.",
+  "Os pedidos da loja WooCommerce entram no CRM, ligados ao contato, e disparam automações quando são criados, pagos ou enviados.": "Orders from the WooCommerce store reach the CRM, linked to the contact, and trigger automations when they are created, paid or shipped.",
+  "Ligado, libera a tela de conexão do WooCommerce, o receptor de webhooks e os gatilhos de pedido criado, pago, pagamento recusado e rastreio nas automações. Desligado, a tela e os gatilhos somem e o receptor recusa os avisos com 404.": "On, it enables the WooCommerce connection screen, the webhook receiver and the automation triggers for order created, paid, payment refused and tracking. Off, the screen and triggers disappear and the receiver rejects notices with 404."
 }

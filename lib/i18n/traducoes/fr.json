@@ -18130,5 +18130,15 @@
   "Em todos os planos": "Dans toutes les offres",
   "Salvar modelos": "Enregistrer les modèles",
   "Modelos salvos.": "Modèles enregistrés.",
-  "Escolha os modelos da lista.": "Choisissez les modèles dans la liste."
+  "Escolha os modelos da lista.": "Choisissez les modèles dans la liste.",
+  "Os pedidos da loja WooCommerce entram no CRM, ligados ao contato pelo telefone ou e-mail, e podem disparar mensagens em": "Les commandes de la boutique WooCommerce arrivent dans le CRM, liées au contact par téléphone ou e-mail, et peuvent déclencher des messages dans",
+  "Loja desconectada.": "Boutique déconnectée.",
+  "URL de entrega do webhook": "URL de livraison du webhook",
+  "Na loja, abra WooCommerce › Configurações › Avançado › Webhooks e crie dois webhooks ativos, com esta URL e o mesmo segredo: tópico «Pedido criado» e tópico «Pedido atualizado», versão da API v3.": "Dans la boutique, ouvrez WooCommerce › Réglages › Avancé › Webhooks et créez deux webhooks actifs, avec cette URL et le même secret : sujet « Commande créée » et sujet « Commande mise à jour », version d’API v3.",
+  "Gere um segredo, salve e cole o mesmo valor no campo «Segredo» dos webhooks da loja. Depois de sair desta tela ele não aparece de novo.": "Générez un secret, enregistrez, puis collez la même valeur dans le champ « Secret » des webhooks de la boutique. Une fois cet écran quitté, il n’est plus affiché.",
+  "Conectar loja": "Connecter la boutique",
+  "WooCommerce": "WooCommerce",
+  "Conecte a loja WooCommerce para os pedidos entrarem no CRM.": "Connectez la boutique WooCommerce pour que les commandes arrivent dans le CRM.",
+  "Os pedidos da loja WooCommerce entram no CRM, ligados ao contato, e disparam automações quando são criados, pagos ou enviados.": "Les commandes de la boutique WooCommerce arrivent dans le CRM, liées au contact, et déclenchent des automatisations quand elles sont créées, payées ou expédiées.",
+  "Ligado, libera a tela de conexão do WooCommerce, o receptor de webhooks e os gatilhos de pedido criado, pago, pagamento recusado e rastreio nas automações. Desligado, a tela e os gatilhos somem e o receptor recusa os avisos com 404.": "Activé, il ouvre l’écran de connexion WooCommerce, le récepteur de webhooks et les déclencheurs de commande créée, payée, paiement refusé et suivi dans les automatisations. Désactivé, l’écran et les déclencheurs disparaissent et le récepteur rejette les avis avec 404."
 }
