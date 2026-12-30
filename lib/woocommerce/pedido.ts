@@ -3,15 +3,12 @@
  * para a linha de `orders`. Puro: sem banco e sem rede.
  */
 import { normalizePhoneBR } from "@/lib/channels/phone-variants";
-
-export type StatusDoPedido =
-  | "pending"
-  | "paid"
-  | "cancelled"
-  | "fulfilled"
-  | "shipped"
-  | "delivered"
-  | "refunded";
+import {
+  RASCUNHOS,
+  STATUS_PADRAO,
+  type RegrasDaLoja,
+  type StatusDoPedido,
+} from "@/lib/woocommerce/loja";
 
 export interface ClienteWoo {
   externalId: string | null;
@@ -25,7 +22,8 @@ export interface PedidoWoo {
   externalId: string;
   orderNumber: string;
   wooStatus: string;
-  status: StatusDoPedido;
+  /** `null`: status próprio da loja que a empresa ainda não disse o que é. */
+  status: StatusDoPedido | null;
   /** O dinheiro entrou, segundo a loja. */
   pago: boolean;
   totalCents: number;
@@ -45,8 +43,6 @@ export interface PedidoWoo {
 
 /** O `external_id` é prefixado: o pedido grava como `external` (doutrina da #2442). */
 export const PREFIXO_DO_PEDIDO = "woocommerce:";
-
-const RASCUNHOS = new Set(["checkout-draft", "auto-draft", "draft"]);
 
 function objeto(v: unknown): Record<string, unknown> | null {
   return v !== null && typeof v === "object" && !Array.isArray(v)
@@ -72,56 +68,63 @@ function centavos(v: unknown): number {
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0;
 }
 
+const E164 = /^[1-9]\d{9,14}$/;
+/** Códigos de celular da Ucrânia (sem o zero). */
+const CELULAR_UA = /^(39|50|63|66|67|68|73|75|77|9[1-9])\d{7}$/;
+
+function umTelefone(limpo: string, codigo: string): string | null {
+  let digitos = limpo.replace(/\D/g, "");
+  if (digitos.startsWith("00")) digitos = digitos.slice(2);
+  else if (limpo.startsWith("+") && !digitos.startsWith("0")) {
+    return E164.test(digitos) ? `+${digitos}` : null;
+  }
+  if (/^380\d{9}$/.test(digitos)) return `+${digitos}`;
+  if (limpo.startsWith("00")) return E164.test(digitos) ? `+${digitos}` : null;
+
+  if (codigo === "UA") {
+    // «8 067…» é o prefixo interurbano antigo; «067…» é o de hoje.
+    const nacional = /^(?:80|0)(\d{9})$/.exec(digitos)?.[1];
+    if (nacional) return `+380${nacional}`;
+    return CELULAR_UA.test(digitos) ? `+380${digitos}` : null;
+  }
+  return codigo === "BR" ? normalizePhoneBR(digitos) : null;
+}
+
 /**
  * Telefone do checkout → E.164. O campo é livre: a loja ucraniana recebe
- * «067…», «+38 (067)…» e «380…». Sem `+` e sem país conhecido, devolve `null`:
- * um número adivinhado manda mensagem para outra pessoa.
+ * «067…», «+38 (067)…», «8067…» e dois números separados por vírgula. Sem país
+ * conhecido, devolve `null`: um número adivinhado manda mensagem para outra
+ * pessoa.
  */
 export function telefoneDoClienteWoo(
   bruto: string | null,
   pais: string | null,
   moeda: string,
 ): string | null {
-  if (!bruto) return null;
-  const limpo = bruto.trim();
-  let digitos = limpo.replace(/\D/g, "");
-  const e164 = (d: string) => (d.length >= 10 && d.length <= 15 ? `+${d}` : null);
-
-  if (limpo.startsWith("+")) return e164(digitos);
-  if (digitos.startsWith("00")) return e164(digitos.slice(2));
-  if (/^380\d{9}$/.test(digitos)) return e164(digitos);
-
   const codigo = pais?.toUpperCase() || (moeda === "UAH" ? "UA" : moeda === "BRL" ? "BR" : "");
-  if (codigo === "UA") {
-    digitos = digitos.replace(/^0/, "");
-    return /^\d{9}$/.test(digitos) ? `+380${digitos}` : null;
+  for (const parte of (bruto ?? "").split(/[,;/]/)) {
+    const achado = umTelefone(parte.trim(), codigo);
+    if (achado) return achado;
   }
-  if (codigo === "BR") return normalizePhoneBR(digitos);
   return null;
 }
 
 /**
- * «cod» é o pagamento na entrega: o pedido entra em `processing` (e a loja
- * preenche `date_paid`) sem o dinheiro ter chegado. Só conta como pago quando
- * concluído.
+ * O dinheiro entrou? Na entrega (`cod` e as formas que a empresa marcou) a loja
+ * põe o pedido em `processing`, e até preenche `date_paid`, sem ter recebido:
+ * só conta quando concluído.
  */
-function estaPago(wooStatus: string, metodo: string | null, dataDoPagamento: unknown): boolean {
+function estaPago(
+  status: StatusDoPedido | null,
+  wooStatus: string,
+  naEntrega: boolean,
+  dataDoPagamento: unknown,
+): boolean {
   if (wooStatus === "completed") return true;
-  if (["pending", "on-hold", "failed", "cancelled", "trash", "refunded"].includes(wooStatus)) {
-    return false;
-  }
-  if (metodo === "cod") return false;
-  return wooStatus === "processing" || texto(dataDoPagamento) !== null;
-}
-
-function statusDoPedido(wooStatus: string, pago: boolean): StatusDoPedido {
-  if (wooStatus === "cancelled" || wooStatus === "trash") return "cancelled";
-  if (wooStatus === "refunded") return "refunded";
-  if (wooStatus === "completed") return "fulfilled";
-  // Status próprios da loja (plugins de entrega): o nome é o único sinal.
-  if (/deliver|достав|вручен/.test(wooStatus)) return "delivered";
-  if (/ship|sent|відправ|отправ/.test(wooStatus)) return "shipped";
-  return pago ? "paid" : "pending";
+  if (status === null || ["pending", "cancelled", "refunded"].includes(status)) return false;
+  if (status === "fulfilled") return true;
+  if (naEntrega) return false;
+  return status === "paid" || texto(dataDoPagamento) !== null;
 }
 
 /**
@@ -146,17 +149,28 @@ function rastreio(meta: unknown): string | null {
 }
 
 /** `null` quando não há o que gravar: corpo sem id ou rascunho do checkout. */
-export function lerPedidoWoo(corpo: Record<string, unknown>): PedidoWoo | null {
+export function lerPedidoWoo(
+  corpo: Record<string, unknown>,
+  regras: RegrasDaLoja,
+): PedidoWoo | null {
   const id = texto(corpo.id);
   const wooStatus = texto(corpo.status)?.toLowerCase();
   if (!id || !wooStatus || RASCUNHOS.has(wooStatus)) return null;
 
   const billing = objeto(corpo.billing) ?? {};
+  const shipping = objeto(corpo.shipping) ?? {};
   const moeda = texto(corpo.currency)?.toUpperCase();
   const currency = moeda?.length === 3 ? moeda : "UAH";
   const metodo = texto(corpo.payment_method);
-  const pago = estaPago(wooStatus, metodo, corpo.date_paid_gmt);
-  const status = statusDoPedido(wooStatus, pago);
+  const naEntrega =
+    metodo !== null && (metodo === "cod" || regras.pagamentoNaEntrega.includes(metodo));
+  const mapeado = Object.hasOwn(regras.mapaDeStatus, wooStatus)
+    ? regras.mapaDeStatus[wooStatus]!
+    : Object.hasOwn(STATUS_PADRAO, wooStatus)
+      ? STATUS_PADRAO[wooStatus]!
+      : null;
+  const status = mapeado === "paid" && naEntrega ? "pending" : mapeado;
+  const pago = estaPago(status, wooStatus, naEntrega, corpo.date_paid_gmt);
   const trackingCode = rastreio(corpo.meta_data);
   const createdAtRemote = dataGmt(corpo.date_created_gmt);
   const clienteId = texto(corpo.customer_id);
@@ -164,7 +178,7 @@ export function lerPedidoWoo(corpo: Record<string, unknown>): PedidoWoo | null {
   const itens = Array.isArray(corpo.line_items) ? corpo.line_items : [];
 
   return {
-    externalId: `${PREFIXO_DO_PEDIDO}${id}`,
+    externalId: `${PREFIXO_DO_PEDIDO}${regras.chave}:${id}`,
     orderNumber: texto(corpo.number) ?? id,
     wooStatus,
     status,
@@ -183,7 +197,9 @@ export function lerPedidoWoo(corpo: Record<string, unknown>): PedidoWoo | null {
       externalId: clienteId && clienteId !== "0" ? clienteId : null,
       name: nome || null,
       email: texto(billing.email),
-      phone: telefoneDoClienteWoo(texto(billing.phone), texto(billing.country), currency),
+      phone:
+        telefoneDoClienteWoo(texto(billing.phone), texto(billing.country), currency) ??
+        telefoneDoClienteWoo(texto(shipping.phone), texto(shipping.country), currency),
     },
     payload: {
       platform: "woocommerce",

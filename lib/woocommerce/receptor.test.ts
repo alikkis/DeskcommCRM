@@ -7,13 +7,18 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: vi.fn(async () => true) }));
-vi.mock("@/lib/webhooks/secrets", () => ({ decryptWebhookSecret: vi.fn(async () => "segredo-de-teste-123456") }));
+vi.mock("@/lib/webhooks/secrets", () => ({
+  decryptWebhookSecret: vi.fn(async () => "segredo-de-teste-123456"),
+}));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
 const TOKEN = "a".repeat(48);
-const emit = vi.fn(async (_nome: string, _args: unknown) => ({ error: null as { message: string } | null }));
+const emit = vi.fn(async (_nome: string, _args: unknown) => ({
+  error: null as { message: string } | null,
+}));
 const inseridos: unknown[] = [];
 const apagados: string[] = [];
+const estados: Array<Record<string, unknown>> = [];
 let erroDoInsert: { code: string; message: string } | null = null;
 
 function cliente() {
@@ -27,24 +32,39 @@ function cliente() {
           return q;
         },
         delete: () => q,
+        update: (campos: Record<string, unknown>) => {
+          estados.push(campos);
+          return q;
+        },
+        then: (r: (v: unknown) => unknown) => Promise.resolve({ error: null }).then(r),
         insert: (linha: unknown) => {
           inseridos.push(linha);
           return q;
         },
         maybeSingle: async () => ({
-          data: { organization_id: "org-1", status: "healthy", webhook_secret_encrypted: "x" },
+          data: {
+            organization_id: "org-1",
+            status: "connecting",
+            status_reason: null,
+            webhook_secret_encrypted: "x",
+            store_metadata: { store_url: "https://www.loja.ua" },
+          },
           error: null,
         }),
-        single: async () => ({ data: erroDoInsert ? null : { id: "aviso-1" }, error: erroDoInsert }),
+        single: async () => ({
+          data: erroDoInsert ? null : { id: "aviso-1" },
+          error: erroDoInsert,
+        }),
       };
       return q;
     },
   };
 }
 
-function chamar(corpo: string, assinatura?: string, topico = "order.created") {
+function chamar(corpo: string, assinatura?: string, topico = "order.created", origem?: string) {
   const headers: Record<string, string> = { "x-wc-webhook-topic": topico };
   if (assinatura) headers["x-wc-webhook-signature"] = assinatura;
+  if (origem) headers["x-wc-webhook-source"] = origem;
   return POST(
     new NextRequest(`http://localhost/api/v1/webhooks/woocommerce/${TOKEN}`, {
       method: "POST",
@@ -63,6 +83,7 @@ beforeEach(() => {
   emit.mockResolvedValue({ error: null });
   inseridos.length = 0;
   apagados.length = 0;
+  estados.length = 0;
   erroDoInsert = null;
   vi.mocked(createAdminClient).mockReturnValue(cliente() as never);
 });
@@ -79,6 +100,25 @@ describe("receptor do WooCommerce", () => {
     expect((await chamar(corpo, "errada")).status).toBe(401);
     expect(inseridos).toHaveLength(0);
     expect(emit).not.toHaveBeenCalled();
+    expect(estados).toEqual([{ status: "error", status_reason: "assinatura_invalida" }]);
+  });
+
+  it("cópia da loja com o mesmo segredo não grava pedido, e a tela fica sabendo", async () => {
+    const res = await chamar(corpo, assinar(corpo), "order.created", "https://teste.loja.ua/");
+    expect(res.status).toBe(200);
+    expect(inseridos).toHaveLength(0);
+    expect(estados).toEqual([{ status: "error", status_reason: "outra_loja" }]);
+  });
+
+  it("aviso bom marca a conexão como viva", async () => {
+    await chamar(corpo, assinar(corpo), "order.created", "http://loja.ua/");
+    expect(estados).toEqual([
+      expect.objectContaining({
+        status: "healthy",
+        status_reason: null,
+        last_sync_at: expect.any(String),
+      }),
+    ]);
   });
 
   it("grava o corpo e emite só o ponteiro", async () => {
@@ -88,7 +128,7 @@ describe("receptor do WooCommerce", () => {
       "emit_event",
       expect.objectContaining({
         p_event_type: "woocommerce.order_created",
-        p_payload: { webhook_event_id: "aviso-1" },
+        p_payload: { webhook_event_id: "aviso-1", loja: "loja.ua" },
       }),
     );
   });

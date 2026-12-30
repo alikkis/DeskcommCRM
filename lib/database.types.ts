@@ -18185,6 +18185,7 @@ export type Database = {
           p_contato: string | null;
           p_email: string | null;
           p_external_id: string;
+          p_gatilhos: Json | null;
           p_operacional: Json;
           p_org: string;
           p_pessoal: Json | null;

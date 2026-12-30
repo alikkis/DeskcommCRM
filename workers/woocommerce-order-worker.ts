@@ -4,22 +4,25 @@
  *  1. Grava o pedido em `orders` como `external` (doutrina da #2442), sem dado
  *     pessoal no `payload`.
  *  2. Acha ou cria o contato pelo telefone (E.164) ou e-mail.
- *  3. Emite os gatilhos de automação (`order.created`, `order.paid`,
- *     `order.payment_refused`, `order.tracking_updated`).
+ *     Contato que nasce aqui vai para a carteira do responsável escolhido.
+ *  3. Os gatilhos de automação (`order.created`, `order.paid`,
+ *     `order.payment_refused`, `order.tracking_updated`) saem dentro da mesma
+ *     função que grava o pedido (`fn_woocommerce_gravar_pedido`).
  *
  * A escrita e a régua da LGPD são as do conector da Yampi.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { audit } from "@/lib/audit";
 import { encontrarOuCriarContato } from "@/lib/contacts/encontrar-ou-criar";
 import type { EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { moduloLigado } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import { formatCents } from "@/lib/money";
-import type { GatilhoDeAutomacao } from "@/lib/schemas/webhooks";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { WOOCOMMERCE_PROVIDER } from "@/lib/woocommerce/config";
-import { lerPedidoWoo, type ClienteWoo, type StatusDoPedido } from "@/lib/woocommerce/pedido";
+import { chaveDaLoja, configuracaoDaLoja } from "@/lib/woocommerce/loja";
+import { lerPedidoWoo, type ClienteWoo } from "@/lib/woocommerce/pedido";
 
 export const WOOCOMMERCE_ORDER_CONSUMER_KEY = "woocommerce-order.v1";
 
@@ -28,49 +31,14 @@ export const EVENTOS_WOOCOMMERCE = [
   "woocommerce.order_updated",
 ] as const;
 
-/** Pedido visto pela primeira vez até um dia depois de criado é pedido novo. */
+/** Depois disto, avisar «recebemos seu pedido» já não faz sentido. */
 const JANELA_DE_PEDIDO_NOVO_MS = 24 * 60 * 60 * 1000;
-
-const POSTO_DO_STATUS: Record<StatusDoPedido, number> = {
-  pending: 0,
-  paid: 1,
-  fulfilled: 2,
-  shipped: 3,
-  delivered: 4,
-  cancelled: 5,
-  refunded: 5,
-};
-
-/**
- * Aviso COMPROVADAMENTE mais novo vale como veio (a loja pode reabrir um pedido
- * cancelado). Sem essa prova, o status não volta: a fila não promete ordem.
- */
-function statusAGravar(
-  anterior: PedidoGravado | null,
-  novo: StatusDoPedido,
-  modificadoEm: string | null,
-): StatusDoPedido {
-  if (!anterior) return novo;
-  if (
-    anterior.updated_at_remote &&
-    modificadoEm &&
-    Date.parse(modificadoEm) > Date.parse(anterior.updated_at_remote)
-  ) {
-    return novo;
-  }
-  const atual = anterior.status as StatusDoPedido;
-  if (!(atual in POSTO_DO_STATUS)) return novo;
-  return POSTO_DO_STATUS[novo] >= POSTO_DO_STATUS[atual] ? novo : atual;
-}
 
 interface PedidoGravado {
   contact_id: string | null;
-  status: string;
-  tracking_code: string | null;
   ordered_at: string | null;
   updated_at_remote: string | null;
   is_anonymized: boolean | null;
-  payload: { pago?: boolean; woo_status?: string } | null;
 }
 
 async function contatoAnonimizado(
@@ -116,27 +84,39 @@ function referenciaDoAviso(recebidoEm: string | null, criadoEm: string | null): 
   return Date.parse(criadoEm) < Date.parse(recebidoEm) ? criadoEm : recebidoEm;
 }
 
-async function emitir(
+/** Falhar aqui não segura o pedido: o contato só fica sem responsável. */
+async function entregarAoResponsavel(
   admin: SupabaseClient,
   organizationId: string,
-  tipo: GatilhoDeAutomacao,
   contactId: string,
-  payload: Record<string, unknown>,
+  responsavelId: string,
 ): Promise<void> {
-  const { error } = await admin.from("event_log").insert({
-    organization_id: organizationId,
-    event_type: tipo,
-    entity_kind: "contact",
-    entity_id: contactId,
-    payload: { ...payload, contact_id: contactId },
+  const { error } = await admin.rpc("fn_definir_carteira_do_cliente", {
+    p_org: organizationId,
+    p_actor: null,
+    p_contact: contactId,
+    p_dono: responsavelId,
+    p_origem: "automacao",
   });
   if (error) {
-    logger.error("[woocommerce.worker] emit failed", {
+    logger.warn("[woocommerce.worker] responsável não aplicado", {
       organization_id: organizationId,
-      tipo,
       detalhe: error.message,
     });
+    return;
   }
+  await audit({
+    action: "contact.carteira_changed",
+    organizationId,
+    resourceType: "contact",
+    resourceId: contactId,
+    metadata: {
+      antes: null,
+      depois: responsavelId,
+      origem: "automacao",
+      motivo: "pedido_woocommerce",
+    },
+  });
 }
 
 export async function processWooCommerceEvent(row: EventRow): Promise<HandlerResult> {
@@ -171,14 +151,29 @@ export async function processWooCommerceEvent(row: EventRow): Promise<HandlerRes
   // Corpo esvaziado pela retenção: reentregar não o traz de volta.
   if (!linha?.payload_parsed) return fim("skipped", "corpo_do_aviso_indisponivel");
 
-  const pedido = lerPedidoWoo(linha.payload_parsed);
+  const { data: integracao, error: erroDaLoja } = await admin
+    .from("tenant_integrations")
+    .select("store_metadata")
+    .eq("organization_id", org)
+    .eq("provider", WOOCOMMERCE_PROVIDER)
+    .maybeSingle();
+  if (erroDaLoja) return fim("error", erroDaLoja.message);
+  const loja = configuracaoDaLoja(
+    (integracao as { store_metadata?: unknown } | null)?.store_metadata,
+  );
+  // A loja que mandou o aviso, e não a conectada agora: podem ter trocado no meio.
+  const chave =
+    typeof row.payload?.loja === "string"
+      ? row.payload.loja
+      : loja.storeUrl && chaveDaLoja(loja.storeUrl);
+  if (!chave) return fim("skipped", "loja_nao_configurada");
+
+  const pedido = lerPedidoWoo(linha.payload_parsed, { ...loja, chave });
   if (!pedido) return fim("skipped", "nao_e_pedido");
 
   const { data: existente, error: erroDaLeitura } = await admin
     .from("orders")
-    .select(
-      "contact_id, status, tracking_code, ordered_at, updated_at_remote, is_anonymized, payload",
-    )
+    .select("contact_id, ordered_at, updated_at_remote, is_anonymized")
     .eq("organization_id", org)
     .eq("external_provider", "external")
     .eq("external_id", pedido.externalId)
@@ -214,11 +209,21 @@ export async function processWooCommerceEvent(row: EventRow): Promise<HandlerRes
     });
     suprimido = resolvido.suprimido === true;
     contactId = resolvido.id;
+    if (contactId && resolvido.criado && loja.responsavelId) {
+      await entregarAoResponsavel(admin, org, contactId, loja.responsavelId);
+    }
   }
 
-  const status = statusAGravar(anterior, pedido.status, pedido.updatedAtRemote);
-  const trackingCode = pedido.trackingCode ?? anterior?.tracking_code ?? null;
   const semComoComparar = contactId === null && !cliente.phone && !cliente.email;
+
+  // Novo é o pedido feito com a loja já conectada, e há pouco: a primeira visita
+  // de um pedido antigo (ou de antes da conexão) entra sem mandar mensagem.
+  const criadoEm = pedido.createdAtRemote ? Date.parse(pedido.createdAtRemote) : null;
+  const novo =
+    criadoEm !== null &&
+    loja.conectadaEm !== null &&
+    criadoEm >= Date.parse(loja.conectadaEm) &&
+    Date.now() - criadoEm <= JANELA_DE_PEDIDO_NOVO_MS;
 
   const { data: gravado, error: erroDaEscrita } = await admin.rpc("fn_woocommerce_gravar_pedido", {
     p_org: org,
@@ -228,75 +233,40 @@ export async function processWooCommerceEvent(row: EventRow): Promise<HandlerRes
     p_email: cliente.email,
     p_contato: contactId,
     p_operacional: {
-      status,
+      status: pedido.status,
       total_cents: pedido.totalCents,
       currency: pedido.currency,
       payment_method: pedido.paymentMethod,
       fulfillment_status: pedido.fulfillmentStatus,
       ordered_at: pedido.createdAtRemote ?? anterior?.ordered_at ?? pedido.orderedAt,
-      updated_at_remote: pedido.updatedAtRemote ?? anterior?.updated_at_remote ?? null,
+      updated_at_remote: pedido.updatedAtRemote,
       payload: { ...pedido.payload, pago: pedido.pago },
     },
     p_pessoal:
       suprimido || semComoComparar
         ? null
-        : { customer_external_id: cliente.externalId, tracking_code: trackingCode },
+        : { customer_external_id: cliente.externalId, tracking_code: pedido.trackingCode },
+    // Status que a empresa não mapeou não manda mensagem a ninguém.
+    p_gatilhos:
+      pedido.status === null
+        ? null
+        : {
+            novo,
+            recusado: pedido.wooStatus === "failed",
+            evento: {
+              provider: WOOCOMMERCE_PROVIDER,
+              order_id: pedido.externalId,
+              order_number: pedido.orderNumber,
+              payment_method: pedido.paymentMethod,
+              payment_url: pedido.paymentUrl,
+              total_cents: pedido.totalCents,
+              total_formatted: formatCents(pedido.totalCents, pedido.currency),
+              currency: pedido.currency,
+            },
+          },
   });
   if (erroDaEscrita) return fim("error", erroDaEscrita.message);
-  const escrita = (gravado ?? {}) as {
-    pessoal?: boolean;
-    previo?: boolean;
-    desatualizado?: boolean;
-  };
+  const escrita = (gravado ?? {}) as { previo?: boolean; desatualizado?: boolean };
   if (escrita.desatualizado) return fim("skipped", "pedido_desatualizado");
-  const feito = escrita.previo ? "pedido_atualizado" : "pedido_gravado";
-
-  // De novo antes de emitir: a anonimização pode ter corrido depois da escrita.
-  if (
-    suprimido ||
-    escrita.pessoal !== true ||
-    !contactId ||
-    (await apagadoDesde(admin, org, referencia, cliente)) ||
-    (await contatoAnonimizado(admin, org, contactId))
-  ) {
-    return fim("ok", feito);
-  }
-
-  const comum = {
-    provider: WOOCOMMERCE_PROVIDER,
-    order_id: pedido.externalId,
-    order_number: pedido.orderNumber,
-    status,
-    payment_method: pedido.paymentMethod,
-    payment_url: pedido.paymentUrl,
-    tracking_code: trackingCode,
-    total_cents: pedido.totalCents,
-    total_formatted: formatCents(pedido.totalCents, pedido.currency),
-    currency: pedido.currency,
-  };
-  const gatilhos: GatilhoDeAutomacao[] = [];
-  const novo =
-    !escrita.previo &&
-    pedido.createdAtRemote !== null &&
-    Date.parse(pedido.updatedAtRemote ?? pedido.createdAtRemote) -
-      Date.parse(pedido.createdAtRemote) <=
-      JANELA_DE_PEDIDO_NOVO_MS;
-  // Pedido ANTIGO visto pela primeira vez (loja recém-conectada) não dispara nada.
-  if (novo) {
-    gatilhos.push("order.created");
-    if (pedido.pago) gatilhos.push("order.paid");
-    if (pedido.wooStatus === "failed") gatilhos.push("order.payment_refused");
-  } else if (anterior) {
-    if (pedido.pago && anterior.payload?.pago !== true) gatilhos.push("order.paid");
-    if (pedido.wooStatus === "failed" && anterior.payload?.woo_status !== "failed") {
-      gatilhos.push("order.payment_refused");
-    }
-    const rastreioNovo = Boolean(pedido.trackingCode) && pedido.trackingCode !== anterior.tracking_code;
-    const saiuParaEntrega =
-      status !== anterior.status && (status === "shipped" || status === "delivered");
-    if (rastreioNovo || saiuParaEntrega) gatilhos.push("order.tracking_updated");
-  }
-  for (const tipo of gatilhos) await emitir(admin, org, tipo, contactId, comum);
-
-  return fim("ok", feito);
+  return fim("ok", escrita.previo ? "pedido_atualizado" : "pedido_gravado");
 }

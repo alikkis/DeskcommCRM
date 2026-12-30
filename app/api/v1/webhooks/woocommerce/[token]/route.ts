@@ -20,12 +20,15 @@ import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 import {
   assinaturaConfere,
   CABECALHO_DA_ASSINATURA,
+  CABECALHO_DA_ORIGEM,
   CABECALHO_DO_TOPICO,
   ehPingDoWooCommerce,
   eventoDoTopico,
   idDoAviso,
+  origemConfere,
   WOOCOMMERCE_PROVIDER,
 } from "@/lib/woocommerce/config";
+import { chaveDaLoja, configuracaoDaLoja } from "@/lib/woocommerce/loja";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -49,7 +52,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
 
   const { data: integracao, error: erroDaBusca } = await admin
     .from("tenant_integrations")
-    .select("organization_id, status, webhook_secret_encrypted")
+    .select("organization_id, status, status_reason, webhook_secret_encrypted, store_metadata")
     .eq("provider", WOOCOMMERCE_PROVIDER)
     .eq("webhook_path_token", token)
     .maybeSingle();
@@ -62,6 +65,31 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   }
   const org = integracao.organization_id;
   if (!(await moduloLigado(admin, "woocommerce", org))) return fail("not_found", "Not found", 404);
+
+  // O estado da conexão que a tela mostra. Só escreve quando muda, para uma loja
+  // mal configurada não virar uma escrita por entrega.
+  const marcar = async (campos: {
+    status: string;
+    status_reason: string | null;
+    last_sync_at?: string;
+  }) => {
+    const mudou =
+      integracao.status !== campos.status || integracao.status_reason !== campos.status_reason;
+    if (!mudou && !campos.last_sync_at) return;
+    const { error } = await admin
+      .from("tenant_integrations")
+      .update(campos)
+      .eq("organization_id", org)
+      .eq("provider", WOOCOMMERCE_PROVIDER);
+    if (error)
+      logger.error("[woocommerce.webhook] status update failed", {
+        organization_id: org,
+        detalhe: error.message,
+      });
+  };
+
+  const { storeUrl } = configuracaoDaLoja(integracao.store_metadata);
+  if (!storeUrl) return ok({ accepted: false, reason: "store_not_configured" });
 
   const segredo = await decryptWebhookSecret(admin, integracao.webhook_secret_encrypted as string);
   if (!segredo) {
@@ -77,7 +105,15 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       organizationId: org,
       metadata: { topico },
     });
+    await marcar({ status: "error", status_reason: "assinatura_invalida" });
     return fail("unauthenticated", "invalid_signature", 401);
+  }
+
+  // Cópia da loja (ambiente de teste) leva junto o webhook e o segredo: os
+  // pedidos dela cairiam por cima dos verdadeiros.
+  if (!origemConfere(req.headers.get(CABECALHO_DA_ORIGEM), storeUrl)) {
+    await marcar({ status: "error", status_reason: "outra_loja" });
+    return ok({ accepted: false, reason: "other_store" });
   }
 
   const evento = eventoDoTopico(topico);
@@ -130,7 +166,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     p_event_type: evento,
     p_entity_kind: "woocommerce_webhook",
     p_entity_id: aviso.id,
-    p_payload: { webhook_event_id: aviso.id },
+    p_payload: { webhook_event_id: aviso.id, loja: chaveDaLoja(storeUrl) },
     p_metadata: { external_id: externalId },
     p_organization_id: org,
   });
@@ -145,6 +181,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     return fail("internal_error", "Não foi possível registrar o aviso.", 500);
   }
 
+  await marcar({ status: "healthy", status_reason: null, last_sync_at: new Date().toISOString() });
   await audit({
     action: "woocommerce.webhook_received",
     organizationId: org,

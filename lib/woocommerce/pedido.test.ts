@@ -2,7 +2,12 @@ import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import { assinaturaConfere, idDoAviso, ehPingDoWooCommerce } from "@/lib/woocommerce/config";
-import { lerPedidoWoo, telefoneDoClienteWoo } from "@/lib/woocommerce/pedido";
+import type { RegrasDaLoja } from "@/lib/woocommerce/loja";
+import { lerPedidoWoo as ler, telefoneDoClienteWoo } from "@/lib/woocommerce/pedido";
+
+const REGRAS: RegrasDaLoja = { chave: "loja.ua", mapaDeStatus: {}, pagamentoNaEntrega: [] };
+const lerPedidoWoo = (c: Record<string, unknown>, regras: Partial<RegrasDaLoja> = {}) =>
+  ler(c, { ...REGRAS, ...regras });
 
 const corpo = (extra: Record<string, unknown> = {}) => ({
   id: 727,
@@ -33,14 +38,18 @@ const corpo = (extra: Record<string, unknown> = {}) => ({
 describe("lerPedidoWoo", () => {
   it("traduz o pedido pago", () => {
     const p = lerPedidoWoo(corpo())!;
-    expect(p.externalId).toBe("woocommerce:727");
+    expect(p.externalId).toBe("woocommerce:loja.ua:727");
     expect(p.status).toBe("paid");
     expect(p.pago).toBe(true);
     expect(p.totalCents).toBe(145050);
     expect(p.currency).toBe("UAH");
     expect(p.orderedAt).toBe("2026-12-30T10:00:00.000Z");
     expect(p.updatedAtRemote).toBe("2026-12-30T10:05:00.000Z");
-    expect(p.customer).toMatchObject({ externalId: "12", name: "Олена Коваль", phone: "+380671234567" });
+    expect(p.customer).toMatchObject({
+      externalId: "12",
+      name: "Олена Коваль",
+      phone: "+380671234567",
+    });
   });
 
   it("não grava dado pessoal no payload do pedido", () => {
@@ -74,11 +83,49 @@ describe("lerPedidoWoo", () => {
     expect(p.pago).toBe(pago);
   });
 
-  it("status próprio da loja: enviado, entregue, ou pago pela data", () => {
-    expect(lerPedidoWoo(corpo({ status: "shipped" }))!.status).toBe("shipped");
-    expect(lerPedidoWoo(corpo({ status: "delivered" }))!.status).toBe("delivered");
-    expect(lerPedidoWoo(corpo({ status: "packing" }))!.status).toBe("paid");
-    expect(lerPedidoWoo(corpo({ status: "packing", date_paid_gmt: null }))!.status).toBe("pending");
+  it("o mesmo número em outra loja é outro pedido", () => {
+    expect(lerPedidoWoo(corpo(), { chave: "outra.ua/shop" })!.externalId).toBe(
+      "woocommerce:outra.ua/shop:727",
+    );
+  });
+
+  it.each(["undelivered", "out-for-delivery", "awaiting-shipment", "ready-to-ship", "vidpravleno"])(
+    "status próprio %s sem mapa não é adivinhado",
+    (woo) => {
+      expect(lerPedidoWoo(corpo({ status: woo }))!.status).toBeNull();
+    },
+  );
+
+  it("status próprio segue o mapa da loja, inclusive por cima do padrão", () => {
+    const mapaDeStatus = { vidpravleno: "shipped", completed: "delivered" } as const;
+    const enviado = lerPedidoWoo(corpo({ status: "vidpravleno" }), { mapaDeStatus })!;
+    expect(enviado).toMatchObject({ status: "shipped", fulfillmentStatus: "shipped", pago: true });
+    expect(lerPedidoWoo(corpo({ status: "completed" }), { mapaDeStatus })!.status).toBe(
+      "delivered",
+    );
+  });
+
+  it("forma de pagamento marcada como na entrega não conta como paga", () => {
+    const regras = { pagamentoNaEntrega: ["nova_poshta_cod"] };
+    const metodo = { payment_method: "nova_poshta_cod" };
+    expect(lerPedidoWoo(corpo(metodo), regras)).toMatchObject({ status: "pending", pago: false });
+    expect(
+      lerPedidoWoo(corpo({ ...metodo, status: "entregue" }), {
+        ...regras,
+        mapaDeStatus: { entregue: "delivered" },
+      }),
+    ).toMatchObject({ status: "delivered", pago: false });
+    expect(lerPedidoWoo(corpo({ ...metodo, status: "completed" }), regras)!.pago).toBe(true);
+  });
+
+  it("sem telefone na cobrança, usa o da entrega", () => {
+    const p = lerPedidoWoo(
+      corpo({
+        billing: { first_name: "Олена", country: "UA" },
+        shipping: { phone: "050 111 22 33", country: "UA" },
+      }),
+    )!;
+    expect(p.customer.phone).toBe("+380501112233");
   });
 
   it("rascunho do checkout e corpo sem id não são pedido", () => {
@@ -95,7 +142,11 @@ describe("lerPedidoWoo", () => {
     ).toBe("20450000000000");
     expect(
       lerPedidoWoo(
-        corpo({ meta_data: [{ key: "_wc_shipment_tracking_items", value: [{ tracking_number: "59000" }] }] }),
+        corpo({
+          meta_data: [
+            { key: "_wc_shipment_tracking_items", value: [{ tracking_number: "59000" }] },
+          ],
+        }),
       )!.trackingCode,
     ).toBe("59000");
   });
@@ -108,6 +159,10 @@ describe("telefoneDoClienteWoo", () => {
     ["380671234567", "", "+380671234567"],
     ["671234567", "UA", "+380671234567"],
     ["00380671234567", "", "+380671234567"],
+    ["80671234567", "UA", "+380671234567"],
+    ["8 (067) 123-45-67", "UA", "+380671234567"],
+    ["+0671234567", "UA", "+380671234567"],
+    ["050 111 22 33, 067 123 45 67", "UA", "+380501112233"],
     ["(11) 98765-4321", "BR", "+5511987654321"],
     ["+49 151 23456789", "DE", "+4915123456789"],
   ])("%s (%s) → %s", (bruto, pais, esperado) => {
@@ -119,6 +174,9 @@ describe("telefoneDoClienteWoo", () => {
     expect(telefoneDoClienteWoo("0671234567", "", "USD")).toBeNull();
     expect(telefoneDoClienteWoo("0151 23456789", "DE", "EUR")).toBeNull();
     expect(telefoneDoClienteWoo(null, "UA", "UAH")).toBeNull();
+    // Nove dígitos sem o zero e fora dos códigos de celular: pode ser de outro país.
+    expect(telefoneDoClienteWoo("601234567", "UA", "UAH")).toBeNull();
+    expect(telefoneDoClienteWoo("+0151", "DE", "EUR")).toBeNull();
   });
 });
 
@@ -136,7 +194,9 @@ describe("assinatura e identidade do aviso", () => {
 
   it("o mesmo corpo repete o id; corpo diferente não", () => {
     expect(idDoAviso("order.updated", "727", cru)).toBe(idDoAviso("order.updated", "727", cru));
-    expect(idDoAviso("order.updated", "727", cru)).not.toBe(idDoAviso("order.updated", "727", cru + " "));
+    expect(idDoAviso("order.updated", "727", cru)).not.toBe(
+      idDoAviso("order.updated", "727", cru + " "),
+    );
   });
 
   it("reconhece o ping do cadastro do webhook", () => {

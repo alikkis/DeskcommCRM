@@ -73,6 +73,7 @@ export const AUDIT_ACTIONS = [
   "nuvemshop.webhook_invalid_signature",
   "woocommerce.connected",
   "woocommerce.disconnected",
+  "woocommerce.settings_updated",
   "woocommerce.webhook_received",
   "woocommerce.webhook_invalid_signature",
   "woocommerce.webhook_segredo_ilegivel",
