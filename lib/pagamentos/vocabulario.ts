@@ -102,3 +102,5 @@ export const EVENTO_DA_SITUACAO: Partial<Record<SituacaoDoRecebimento, "pagament
   expirada: "pagamento.expirado",
   estornada: "pagamento.estornado",
 };
+
+export const PRAZO_MAXIMO_EM_DIAS = 365;

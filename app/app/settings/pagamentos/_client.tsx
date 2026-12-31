@@ -53,7 +53,7 @@ interface Conferida {
 const CHAVE = ["pagamentos", "conta"];
 const PAINEL_DO_ASAAS = "https://www.asaas.com/customerApiAccessToken/index";
 
-type Estado = "ok" | "falta" | "nao_lido";
+type Estado = "ok" | "falta" | "nao_lido" | "nao_se_aplica";
 interface Item {
   id: string;
   estado: Estado;
@@ -154,7 +154,7 @@ export function ReceberPagamentos() {
     campo?.focus();
   };
   const p = conta?.prontidao ?? null;
-  const itens: Item[] = [
+  const todos: Item[] = [
     {
       id: "conta",
       estado: !conta ? "falta" : p?.chave === "falta" ? "falta" : "ok",
@@ -212,6 +212,7 @@ export function ReceberPagamentos() {
         ] satisfies Item[])
       : []),
   ];
+  const itens = todos.filter((i) => i.estado !== "nao_se_aplica");
   const primeiraPendente = itens.find((i) => i.estado === "falta")?.id;
 
   return (

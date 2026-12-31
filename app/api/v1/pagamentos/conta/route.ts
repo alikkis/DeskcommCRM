@@ -24,6 +24,8 @@ export const dynamic = "force-dynamic";
 const corpoSchema = z.strictObject({
   provedor: z.string().max(32),
   chave: z.string().trim().min(10).max(300),
+  /** Teste ou produção, para o meio cuja chave não diz (`pede_modo`). */
+  modo: z.enum(["teste", "producao"]).optional(),
   /** O nome da conta nova, digitado: só é pedido quando o dinheiro mudaria de conta. */
   confirmacao: z.string().trim().max(200).optional(),
 });
@@ -32,6 +34,7 @@ const FRASE_DA_RECUSA: Record<MotivoDaRecusa, string> = {
   chave_invalida: "O Asaas não aceitou esta chave. Confira se copiou a chave de API inteira (começa com $aact_).",
   sem_permissao: "Esta chave do Asaas não tem permissão para cobrar. Gere uma chave nova no Asaas, em Integrações › Chaves de API.",
   provedor_fora: "O Asaas não respondeu. Tente de novo em alguns minutos.",
+  falta_modo: "Diga se esta chave é de teste ou de produção.",
 };
 
 export async function GET() {
@@ -42,7 +45,7 @@ export async function GET() {
     return ok(
       {
         conta: conta ? contaParaTela(conta) : null,
-        provedores: Object.values(ADAPTADORES_DE_RECEBIMENTO).map((a) => ({ id: a.id, nome: a.nome })),
+        provedores: Object.values(ADAPTADORES_DE_RECEBIMENTO).map((a) => ({ id: a.id, nome: a.nome, pede_modo: a.pedeOModo ?? false })),
         // Antes do clique: sem https público o aviso não chega, e o pago só aparece na conferência periódica.
         endereco_publico: urlDoAvisoDaConta("asaas", "x") !== null,
       },
@@ -92,6 +95,7 @@ export async function POST(req: NextRequest) {
       ator: { id: user.id, email: user.email ?? "" },
       adaptador,
       chave: corpo.data.chave,
+      ...(corpo.data.modo ? { modo: corpo.data.modo } : {}),
       confirmacao: corpo.data.confirmacao ?? null,
     });
     if (!r.ok && r.motivo === "confirmar_troca") {

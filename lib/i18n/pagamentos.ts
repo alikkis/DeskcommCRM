@@ -55,6 +55,14 @@ export const TEXTOS_PAGAMENTOS = {
     es: "Hay que volver a conectar la cuenta de cobro en Recibir pagos.",
     en: "The receiving account must be connected again in Receive payments.",
   },
+  "A conta conectada não cobra na moeda da empresa. Confira a moeda da empresa ou conecte outra conta em Receber pagamentos.": {
+    es: "La cuenta conectada no cobra en la moneda de la empresa. Revisa la moneda de la empresa o conecta otra cuenta en Recibir pagos.",
+    en: "The connected account doesn't charge in the company's currency. Check the company's currency or connect another account in Receive payments.",
+  },
+  "Diga se esta chave é de teste ou de produção.": {
+    es: "Indica si esta clave es de prueba o de producción.",
+    en: "Say whether this key is for testing or production.",
+  },
   "Informe um valor válido.": {
     es: "Indica un valor válido.",
     en: "Enter a valid amount.",
@@ -94,6 +102,14 @@ export const TEXTOS_PAGAMENTOS = {
   "O meio de pagamento não respondeu. Nada foi criado. Tente de novo em alguns minutos.": {
     es: "El medio de pago no respondió. No se creó nada. Inténtalo de nuevo en unos minutos.",
     en: "The payment provider didn't respond. Nothing was created. Try again in a few minutes.",
+  },
+  "O meio de pagamento aceita prazo de até {dias} dias. Escolha um dia mais próximo.": {
+    es: "El medio de pago acepta un plazo de hasta {dias} días. Elige un día más próximo.",
+    en: "The payment provider accepts due dates up to {dias} days ahead. Choose an earlier day.",
+  },
+  "O meio de pagamento recusou os dados desta cobrança, e nada foi criado. Se a conta emite cupom fiscal, ele exige a lista de itens, que o sistema ainda não envia. Use uma conta sem cupom fiscal ou cobre pelo painel do banco.": {
+    es: "El medio de pago rechazó los datos de este cobro, y no se creó nada. Si la cuenta emite comprobante fiscal, exige la lista de artículos, que el sistema todavía no envía. Usa una cuenta sin comprobante fiscal o cobra desde el panel del banco.",
+    en: "The payment provider rejected this charge's data, and nothing was created. If the account issues fiscal receipts, it requires the list of items, which the system doesn't send yet. Use an account without fiscal receipts or charge from the bank's dashboard.",
   },
   "O meio de pagamento recusou a cobrança.": {
     es: "El medio de pago rechazó el cobro.",
@@ -609,13 +625,13 @@ export const TEXTOS_PAGAMENTOS = {
     es: "El medio de pago informó una situación que el CRM no conoce. No se cambió nada aquí.",
     en: "The payment provider reported a status the CRM doesn't know. Nothing was changed here.",
   },
-  "Uma cobrança não foi criada": {
-    es: "Un cobro no se creó",
-    en: "A charge was not created",
+  "Uma cobrança não foi confirmada": {
+    es: "Un cobro no se confirmó",
+    en: "A charge was not confirmed",
   },
-  "O meio de pagamento não respondeu, e a cobrança não existe lá. Nada foi enviado ao cliente. Antes de criar de novo, veja na conversa se já saiu outra.": {
-    es: "El medio de pago no respondió, y el cobro no existe allí. No se envió nada al cliente. Antes de crearlo de nuevo, mira en la conversación si ya salió otro.",
-    en: "The payment provider didn't respond, and the charge doesn't exist there. Nothing was sent to the customer. Before creating it again, check the conversation for another charge.",
+  "O meio de pagamento não respondeu, e não foi possível confirmar se a cobrança existe lá. Nada foi enviado ao cliente. Antes de criar de novo, veja na conversa se já saiu outra.": {
+    es: "El medio de pago no respondió, y no fue posible confirmar si el cobro existe allí. No se envió nada al cliente. Antes de crearlo de nuevo, mira en la conversación si ya salió otro.",
+    en: "The payment provider didn't respond, and we couldn't confirm whether the charge exists there. Nothing was sent to the customer. Before creating it again, check the conversation for another charge.",
   },
   "Uma cobrança ficou pronta e não foi enviada": {
     es: "Un cobro quedó listo y no se envió",

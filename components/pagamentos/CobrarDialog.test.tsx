@@ -15,7 +15,7 @@ import { FRASES_DE_FALHA } from "@/lib/channels/frases-de-falha";
 
 import { CobrarDialog } from "./CobrarDialog";
 
-const PREPARO = { conectada: true, teste: false, minimo_cents: 500, hoje: "2026-12-29", impedimento: null, cobravel: true, negocios: [{ id: "n1", titulo: "Consulta" }] };
+const PREPARO = { conectada: true, teste: false, minimo_cents: 500, moeda: "BRL", hoje: "2026-12-29", prazo_ate: "2027-01-27", impedimento: null, cobravel: true, negocios: [{ id: "n1", titulo: "Consulta" }] };
 const abrir = async (over: object = {}) => {
   h.get.mockResolvedValue({ data: { ...PREPARO, ...over } });
   const onClose = vi.fn();
@@ -108,4 +108,15 @@ it("Pix da empresa: sem conta é o único jeito; com conta a pessoa escolhe, e n
   await waitFor(() => expect(h.post).toHaveBeenCalled());
   expect(pedido(0)[1]).toMatchObject({ via: "pix_da_empresa" });
   expect(pedido(0)[1]).not.toHaveProperty("vence_sozinha");
+});
+
+it("conta em hryvnia: o valor aparece em hryvnia, e o Pix da empresa continua em reais", async () => {
+  await abrir({ moeda: "UAH", minimo_cents: 1, pix_da_empresa: true });
+  fireEvent.change(screen.getByLabelText("Valor"), { target: { value: "150,00" } });
+  expect(screen.getByText(/₴|UAH/)).toBeTruthy();
+  expect(screen.getByLabelText("Pagar até").getAttribute("max")).toBe("2027-01-27");
+  fireEvent.change(screen.getByLabelText("Como receber"), { target: { value: "chave" } });
+  expect(screen.queryByText(/₴|UAH/)).toBeNull();
+  expect(screen.getByText(/R\$/)).toBeTruthy();
+  expect(screen.getByLabelText("Pagar até").getAttribute("max")).toBeNull();
 });

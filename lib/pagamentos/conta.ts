@@ -16,7 +16,7 @@ import { logger } from "@/lib/logger";
 
 import { adaptadorDeRecebimento } from "./adaptadores";
 import type { AdaptadorDeRecebimento, ContextoDoRecebimento, ItemDeProntidao, Modo } from "./adaptadores/porta";
-import { contextoDoRecebimento, urlDoAvisoDaConta } from "./instalacao";
+import { contextoDoRecebimento, urlDoAvisoDaCobranca, urlDoAvisoDaConta } from "./instalacao";
 
 export interface Prontidao {
   /** `falta` = o gateway recusou a chave guardada. */
@@ -60,6 +60,8 @@ export interface ContaAberta {
   linha: LinhaDaConta;
   adaptador: AdaptadorDeRecebimento;
   ctx: ContextoDoRecebimento;
+  /** Para o gateway que recebe o endereço do aviso em cada cobrança. Leva o segredo. */
+  avisoUrl?: string | null;
 }
 
 /** Falha de banco. Quem chama responde 500: "não li" nunca vira "não há conta". */
@@ -133,7 +135,8 @@ export function abrirConta(linha: LinhaDaConta): ContaAberta | null {
     logger.error("pagamentos.conta_nao_abre", { conta_id: linha.id, provedor: linha.provider, motivo: adaptador ? "cifra" : "gateway_desconhecido" });
     return null;
   }
-  return { linha, adaptador, ctx: contextoDoRecebimento(chave) };
+  const segredo = segredoDoAviso(linha);
+  return { linha, adaptador, ctx: contextoDoRecebimento(chave, linha.mode), avisoUrl: segredo && urlDoAvisoDaCobranca(linha.provider, linha.webhook_locator, segredo) };
 }
 
 export function segredoDoAviso(linha: LinhaDaConta): string | null {
@@ -253,7 +256,7 @@ async function lerSaudeDoAviso({ linha, adaptador, ctx }: ContaAberta): Promise<
 const enderecoPublico = (linha: LinhaDaConta): Prontidao["endereco_publico"] =>
   urlDoAvisoDaConta(linha.provider, linha.webhook_locator) === null ? "falta" : "ok";
 
-export type MotivoDaRecusa = "chave_invalida" | "sem_permissao" | "provedor_fora";
+export type MotivoDaRecusa = "chave_invalida" | "sem_permissao" | "provedor_fora" | "falta_modo";
 
 export type ResultadoDaConexaoDaConta =
   | { ok: true; acao: "conectada" | "chave_trocada" | "conta_trocada"; conta: LinhaDaConta; anterior: LinhaDaConta | null; manual?: PassoManual }
@@ -274,12 +277,14 @@ export async function conectarConta(
     ator: { id: string; email: string };
     adaptador: AdaptadorDeRecebimento;
     chave: string;
+    /** O que a pessoa escolheu. Só conta quando a chave não diz. */
+    modo?: Modo;
     /** O nome da conta nova, digitado. */
     confirmacao: string | null;
   },
 ): Promise<ResultadoDaConexaoDaConta> {
   const { organizationId, ator, adaptador, chave } = entrada;
-  const ctx = contextoDoRecebimento(chave);
+  const ctx = contextoDoRecebimento(chave, adaptador.modoDaChave(chave) ?? entrada.modo);
   const teste = await adaptador.testarConexao(ctx);
   if (!teste.ok) return { ok: false, motivo: teste.motivo };
 

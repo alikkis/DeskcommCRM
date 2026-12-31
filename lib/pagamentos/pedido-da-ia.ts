@@ -11,11 +11,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Actor } from "@/lib/api/handlers/types";
+import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
 import { comercialExigeHumanoViaSupabase } from "@/lib/escalacao/assunto-comercial";
 import { idiomaDoAviso } from "@/lib/i18n/idioma-do-aviso";
 import { logger } from "@/lib/logger";
 import { MOEDA_PADRAO, formatCents } from "@/lib/money";
 
+import { prazoMaximoDoGateway } from "./adaptadores";
 import { lerAjustes } from "./ajustes";
 import { avisarSobreCobranca, avisarSobreConta } from "./avisos";
 import { COLUNAS_DA_COBRANCA, PIX_DA_EMPRESA, TABELA_DE_COBRANCAS, FalhaDaCobranca, pelaChaveDaEmpresa, type Cobranca } from "./cobranca";
@@ -70,6 +72,7 @@ const FRASE_DA_RECUSA: Record<MotivoDaRecusaDaCobranca, string> = {
   falta_documento: "Falta o CPF ou CNPJ de quem vai pagar. Peça ao cliente e chame de novo com o campo documento.",
   documento_invalido: "O CPF ou CNPJ não é válido. Peça ao cliente para conferir e chame de novo.",
   valor_abaixo_do_minimo: "O valor está abaixo do mínimo que o meio de pagamento aceita. " + COM_A_EQUIPE,
+  moeda_nao_aceita: "A conta de recebimento não cobra na moeda da empresa. " + COM_A_EQUIPE,
   valor_invalido: "O valor cadastrado não pode ser cobrado. " + COM_A_EQUIPE,
   limite_de_abertas: "Este cliente já tem cobranças abertas demais. " + COM_A_EQUIPE,
   limite_do_dia: "Este cliente já recebeu cobranças demais hoje. " + COM_A_EQUIPE,
@@ -80,6 +83,8 @@ const FRASE_DA_RECUSA: Record<MotivoDaRecusaDaCobranca, string> = {
   conta_nao_abre: "A conta de recebimento da empresa precisa de atenção. " + COM_A_EQUIPE,
   chave_recusada: "A conta de recebimento da empresa precisa de atenção. " + COM_A_EQUIPE,
   prazo_invalido: "O prazo não pôde ser definido. " + COM_A_EQUIPE,
+  prazo_longo_demais: "O meio de pagamento não aceita o prazo desta cobrança. " + COM_A_EQUIPE,
+  talvez_exija_itens: "O meio de pagamento recusou a cobrança, e nada foi criado. " + COM_A_EQUIPE,
   contato_indisponivel: "Este contato não pode ser cobrado. " + COM_A_EQUIPE,
   negocio_invalido: "O negócio desta proposta não está mais aberto. " + COM_A_EQUIPE,
   proposta_ja_cobrada: "Esta proposta já tem uma cobrança aberta. " + COM_A_EQUIPE,
@@ -89,7 +94,7 @@ const FRASE_DA_RECUSA: Record<MotivoDaRecusaDaCobranca, string> = {
 /** Nada existe no gateway, e o cliente não tem o que corrigir. */
 const CAI_NA_CHAVE: ReadonlySet<string> = new Set<MotivoDaRecusaDaCobranca>(["sem_conta", "conta_nao_abre", "chave_recusada", "gateway_fora", "gateway_recusou", "valor_abaixo_do_minimo"]);
 /** As que não passam sozinhas: alguém precisa olhar a conta. */
-const PEDEM_A_EQUIPE: ReadonlySet<string> = new Set<MotivoDaRecusaDaCobranca>(["conta_nao_abre", "chave_recusada", "gateway_recusou"]);
+const PEDEM_A_EQUIPE: ReadonlySet<string> = new Set<MotivoDaRecusaDaCobranca>(["conta_nao_abre", "chave_recusada", "gateway_recusou", "moeda_nao_aceita", "prazo_longo_demais", "talvez_exija_itens"]);
 
 interface Resolvido {
   valorCents: number;
@@ -106,6 +111,7 @@ export async function solicitarPagamento(admin: SupabaseClient, p: PedidoDaIa): 
   }
   const [conta, ajustes] = await Promise.all([contaAtiva(admin, p.organizationId), lerAjustes(admin, p.organizationId)]);
   if (!conta && !ajustes.pix) return recusa("sem_conta", FRASE_DA_RECUSA.sem_conta);
+  const moeda = await moedaDaOrganizacao(admin, p.organizationId);
   const entrega = await prepararEntrega(admin, { organizationId: p.organizationId, conversationId: p.conversationId, userId: null });
   if (!entrega || entrega.contactId !== p.contactId) return recusa("fora_da_conversa", "Só dá para cobrar o cliente desta conversa.");
   if (entrega.impedimento) return recusa(entrega.impedimento, `Não dá para cobrar aqui: ${FRASE_DO_IMPEDIMENTO[entrega.impedimento]} ${COM_A_EQUIPE}`);
@@ -116,13 +122,13 @@ export async function solicitarPagamento(admin: SupabaseClient, p: PedidoDaIa): 
   const pedidaNa = await ultimaDoCliente(admin, p);
   if (!pedidaNa) return recusa("sem_pedido", "O cliente ainda não escreveu nesta conversa. Não cobre sem ele pedir.");
 
-  const r = await resolver(admin, p);
+  const r = await resolver(admin, p, moeda);
   if ("permitido" in r || "situacao" in r) return r;
   if (r.valorCents <= 0 || r.valorCents > VALOR_MAXIMO_CENTS) return recusa("valor_invalido", FRASE_DA_RECUSA.valor_invalido);
-  const valor = formatCents(r.valorCents, MOEDA_PADRAO);
+  const valor = formatCents(r.valorCents, moeda);
 
   // Antes de sugerir: "manda de novo" vale também para o agente freado e para o valor que uma pessoa já aprovou.
-  const aberta = await abertaIgual(admin, p, r);
+  const aberta = await abertaIgual(admin, p, r, moeda);
   if (aberta?.status === "criando") return demorando(aberta);
   if (aberta) return entregarAoCliente(admin, p, aberta);
 
@@ -136,6 +142,7 @@ export async function solicitarPagamento(admin: SupabaseClient, p: PedidoDaIa): 
       agentId: p.agentId,
       provedor: conta?.provider ?? PIX_DA_EMPRESA,
       valorCents: r.valorCents,
+      moeda,
       descricao: r.descricao,
       chave: `ia-sugestao:${pedidaNa}`,
     });
@@ -153,7 +160,7 @@ export async function solicitarPagamento(admin: SupabaseClient, p: PedidoDaIa): 
     ...(r.leadId === undefined ? {} : { leadId: r.leadId }),
     valorCents: r.valorCents,
     descricao: r.descricao,
-    venceEm: somarDias(await hojeNaEmpresa(admin, p.organizationId), ajustes.prazo_dias),
+    venceEm: somarDias(await hojeNaEmpresa(admin, p.organizationId), Math.min(ajustes.prazo_dias, prazoMaximoDoGateway(conta?.provider))),
     venceSozinha: true,
     // Item avulso só registra: pagar um item não prova que o negócio inteiro fechou.
     aoPagar: r.propostaId && conta?.mode !== "teste" ? "ganhar_negocio" : "so_registrar",
@@ -166,7 +173,12 @@ export async function solicitarPagamento(admin: SupabaseClient, p: PedidoDaIa): 
     ator: p.ator,
     requestId: p.requestId,
   };
-  const criada = await criarPorOndeDer(admin, pedido, ajustes.pix !== null && conta?.mode !== "teste");
+  const criada = await criarPorOndeDer(
+    admin,
+    pedido,
+    // A chave Pix só recebe em reais.
+    ajustes.pix !== null && conta?.mode !== "teste" && moeda === MOEDA_PADRAO,
+  );
   if (!criada.ok) {
     if (criada.motivo === "ainda_criando") return demorando(criada.cobranca);
     return recusa(criada.motivo, FRASE_DA_RECUSA[criada.motivo]);
@@ -222,15 +234,15 @@ async function ultimaDoCliente(admin: SupabaseClient, p: PedidoDaIa): Promise<st
   return (data as { id: string } | null)?.id ?? null;
 }
 
-async function resolver(admin: SupabaseClient, p: PedidoDaIa): Promise<Resolvido | RespostaAoModelo> {
+async function resolver(admin: SupabaseClient, p: PedidoDaIa, moeda: string): Promise<Resolvido | RespostaAoModelo> {
   if (p.oque.tipo === "valor_combinado") {
     return { valorCents: p.oque.valorCents, descricao: p.oque.descricao, leadId: undefined, propostaId: null, soSugere: true };
   }
-  if (p.oque.tipo === "itens") return daLoja(admin, p.organizationId, p.oque.itens);
-  return daProposta(admin, p);
+  if (p.oque.tipo === "itens") return daLoja(admin, p.organizationId, p.oque.itens, moeda);
+  return daProposta(admin, p, moeda);
 }
 
-async function daLoja(admin: SupabaseClient, organizationId: string, itens: readonly { codigo: string; quantidade: number }[]): Promise<Resolvido | RespostaAoModelo> {
+async function daLoja(admin: SupabaseClient, organizationId: string, itens: readonly { codigo: string; quantidade: number }[], moeda: string): Promise<Resolvido | RespostaAoModelo> {
   const quantidades = new Map<string, number>();
   for (const i of itens) quantidades.set(i.codigo, (quantidades.get(i.codigo) ?? 0) + i.quantidade);
   const { data, error } = await admin
@@ -249,15 +261,15 @@ async function daLoja(admin: SupabaseClient, organizationId: string, itens: read
   const nomes: string[] = [];
   for (const [codigo, quantidade] of quantidades) {
     const produto = produtos.get(codigo)!;
-    // Preço zero é preço que ninguém cadastrou; outra moeda, o Pix não cobra.
-    if (produto.preco_cents <= 0 || produto.moeda !== MOEDA_PADRAO) return recusa("item_sem_preco", `${produto.nome} não tem preço que dê para cobrar por aqui. ${COM_A_EQUIPE}`);
+    // Preço zero é preço que ninguém cadastrou; outra moeda, a conta não cobra.
+    if (produto.preco_cents <= 0 || produto.moeda !== moeda) return recusa("item_sem_preco", `${produto.nome} não tem preço que dê para cobrar por aqui. ${COM_A_EQUIPE}`);
     valorCents += Number(produto.preco_cents) * quantidade;
     nomes.push(quantidade > 1 ? `${quantidade}x ${produto.nome}` : produto.nome);
   }
   return { valorCents, descricao: nomes.join(", ").slice(0, 200), leadId: undefined, propostaId: null, soSugere: false };
 }
 
-async function daProposta(admin: SupabaseClient, p: PedidoDaIa): Promise<Resolvido | RespostaAoModelo> {
+async function daProposta(admin: SupabaseClient, p: PedidoDaIa, moeda: string): Promise<Resolvido | RespostaAoModelo> {
   const { data, error } = await admin
     .from("crm_proposals")
     .select("id, lead_id, titulo, total_cents, moeda, lead:crm_leads!inner(status)")
@@ -270,7 +282,7 @@ async function daProposta(admin: SupabaseClient, p: PedidoDaIa): Promise<Resolvi
   if (error) throw new FalhaDaCobranca("proposta ilegível", error.code);
   const proposta = data as unknown as { id: string; lead_id: string; titulo: string; total_cents: number; moeda: string; lead: { status: string } | null } | null;
   if (!proposta) return recusa("sem_proposta_aceita", "Este cliente não tem proposta aceita. Cobre pelo código do produto, ou informe o valor combinado para a equipe confirmar.");
-  if (proposta.moeda !== MOEDA_PADRAO) return recusa("moeda_nao_cobravel", "A proposta está em outra moeda. " + COM_A_EQUIPE);
+  if (proposta.moeda !== moeda) return recusa("moeda_nao_cobravel", "A proposta está em outra moeda. " + COM_A_EQUIPE);
   // Em qualquer conversa do contato, criada pela IA ou por uma pessoa.
   // ponytail: as 200 mais novas; passa a filtrar no banco se um contato tiver mais que isso.
   const { data: doContato, error: erroDasCobrancas } = await admin
@@ -312,7 +324,7 @@ async function daProposta(admin: SupabaseClient, p: PedidoDaIa): Promise<Resolvi
  * ponytail: ler e criar não é atômico; dois turnos do mesmo contato no mesmo instante ainda
  * criam duas. A proposta tem índice único; itens ganham um se isso aparecer.
  */
-async function abertaIgual(admin: SupabaseClient, p: PedidoDaIa, r: Resolvido): Promise<Cobranca | null> {
+async function abertaIgual(admin: SupabaseClient, p: PedidoDaIa, r: Resolvido, moeda: string): Promise<Cobranca | null> {
   const { data, error } = await admin
     .from(TABELA_DE_COBRANCAS)
     .select(COLUNAS_DA_COBRANCA)
@@ -320,6 +332,7 @@ async function abertaIgual(admin: SupabaseClient, p: PedidoDaIa, r: Resolvido): 
     .eq("contact_id", p.contactId)
     .in("status", ["criando", "pendente"])
     .eq("valor_cents", r.valorCents)
+    .eq("moeda", moeda)
     .eq("descricao", r.descricao)
     .or(`gateway_id.not.is.null,provedor.eq.${PIX_DA_EMPRESA}`)
     .order("created_at", { ascending: false })
@@ -360,7 +373,7 @@ async function entregarAoCliente(admin: SupabaseClient, p: PedidoDaIa, c: Cobran
     return {
       situacao: "a_caminho",
       valor_cents: c.valor_cents,
-      mensagem: `O sistema está enviando ao cliente a cobrança de ${valor}, com o link e o código Pix. Não escreva link nem código: diga só que está enviando, em uma frase curta.`,
+      mensagem: `O sistema está enviando ao cliente a cobrança de ${valor}, com o link${c.pix_copia_e_cola ? " e o código Pix" : ""}. Não escreva link nem código: diga só que está enviando, em uma frase curta.`,
     };
   }
   await avisarSobreCobranca(admin, c.organization_id, c.id, {

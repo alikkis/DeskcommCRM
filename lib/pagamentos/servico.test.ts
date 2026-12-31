@@ -134,6 +134,24 @@ describe("criar", () => {
     expect(linhas()[0]!.status).toBe("cancelada");
   });
 
+  it("o banco pode exigir a lista de itens: motivo próprio, nada criado e o pedido pode ser repetido", async () => {
+    aoCriar = () => { throw new ErroDoProvedor(400, "talvez_exija_itens", false); };
+    expect(await criarCobranca(admin(), pedido({ leadId: null }))).toMatchObject({ ok: false, motivo: "talvez_exija_itens" });
+    expect(linhas()[0]!.status).toBe("cancelada");
+  });
+
+  it("prazo além do que o instrumento aceita: recusa antes da reserva", async () => {
+    Object.assign(instrumento, { prazoMaximoDias: 29 });
+    const daqui = (dias: number) => new Date(Date.now() + dias * 86_400_000).toISOString().slice(0, 10);
+    try {
+      expect(await criarCobranca(admin(), pedido({ leadId: null, venceEm: daqui(30) }))).toMatchObject({ motivo: "prazo_longo_demais", detalhe: { maximo_dias: 29 } });
+      expect(linhas()).toHaveLength(0);
+      expect(await criarCobranca(admin(), pedido({ leadId: null, venceEm: daqui(29) }))).toMatchObject({ ok: true });
+    } finally {
+      Object.assign(instrumento, { prazoMaximoDias: undefined });
+    }
+  });
+
   it("sem resposta, a reserva espera; a conferência acha pela referência e não cria outra", async () => {
     aoCriar = () => { throw new ErroDoProvedor(null, "sem_resposta", true); };
     expect(await criarCobranca(admin(), pedido({ leadId: null }))).toMatchObject({ ok: false, motivo: "ainda_criando" });

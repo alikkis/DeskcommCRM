@@ -90,7 +90,7 @@ export async function receberAvisoDaConta(
     return fail("internal_error", "Não foi possível ler a conta.", 500, { requestId });
   }
   const segredo = conta && segredoDoAviso(conta);
-  const pista = segredo ? adaptador.verificarAviso(await recebido.corpo.text(), req.headers, segredo) : null;
+  const pista = segredo ? adaptador.verificarAviso(await recebido.corpo.text(), req.headers, segredo, req.nextUrl.searchParams) : null;
   if (!conta || !pista) {
     const taxa = await checkRateLimit(`pagamento-webhook-recusado:${ipDoCliente(req.headers) ?? "sem-proxy"}`, RECUSAS_POR_MINUTO, 60);
     if (!taxa.allowed) {

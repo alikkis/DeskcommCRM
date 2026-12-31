@@ -19,6 +19,8 @@ export type { Modo };
 export interface ContextoDoRecebimento {
   /** A credencial da conta que criou (ou vai criar) a cobrança, já decifrada. */
   chave: string;
+  /** O da conta conectada, ou o que a pessoa escolheu ao conectar. Só quem declara `pedeOModo` depende dele. */
+  modo?: Modo;
   /** Identifica esta instalação no User-Agent e no nome do aviso. */
   marca: string;
   fetch?: typeof fetch;
@@ -27,8 +29,11 @@ export interface ContextoDoRecebimento {
   esperar?: (ms: number) => Promise<void>;
 }
 
-/** `nao_lido`: a leitura falhou (permissão, rede). A tela não pode mostrar isso como "falta". */
-export type ItemDeProntidao = "ok" | "falta" | "nao_lido";
+/** `nao_lido`: a leitura falhou (permissão, rede). A tela não pode mostrar isso como "falta". `nao_se_aplica`: o gateway não tem isso, e a tela esconde o item. */
+export type ItemDeProntidao = "ok" | "falta" | "nao_lido" | "nao_se_aplica";
+
+/** O `avisoId` do gateway que não cadastra aviso na conta: o endereço vai em `PedidoDeCobranca.avisoUrl`. */
+export const AVISO_EM_CADA_COBRANCA = "em_cada_cobranca";
 
 /** O que se lê na CONTA. Endereço https e aviso registrado são conferidos pelo serviço. */
 export interface ProntidaoDaConta {
@@ -40,7 +45,7 @@ export interface ProntidaoDaConta {
 
 export type ResultadoDaConexao =
   | { ok: true; modo: Modo; conta: { id: string; nome: string | null }; prontidao: ProntidaoDaConta }
-  | { ok: false; motivo: "chave_invalida" | "sem_permissao" | "provedor_fora" };
+  | { ok: false; motivo: "chave_invalida" | "sem_permissao" | "provedor_fora" | "falta_modo" };
 
 /** `manual`: o gateway recusou o cadastro por API; a tela mostra o passo à mão. */
 export type AvisoPreparado = { avisoId: string } | { manual: { url: string; eventos: string[] } };
@@ -77,7 +82,8 @@ export interface CobrancaLida {
   pagamentos: string[];
   /** Data civil (`AAAA-MM-DD`) que o gateway informa; ele não dá a hora. */
   pagoNoDia: string | null;
-  venceNoDia: string;
+  /** `null` = o gateway não devolve o prazo na leitura. */
+  venceNoDia: string | null;
 }
 
 /** O que se entrega ao cliente. Texto opaco: só o sistema envia, nunca o modelo. */
@@ -97,16 +103,22 @@ export interface Pagador {
 export interface PedidoDeCobranca {
   pagador: Pagador;
   valorCents: number;
+  /** ISO 4217. O serviço já conferiu que o instrumento a aceita. */
+  moeda: string;
   /** Data civil `AAAA-MM-DD`, no fuso da empresa. */
   venceNoDia: string;
   descricao: string;
   /** O código curto do CRM (até 25 letras e dígitos). */
   referencia: string;
+  /** Para onde mandar o aviso desta cobrança, já com o segredo da conta. `null` = sem endereço público. */
+  avisoUrl: string | null;
 }
 
 export interface Instrumento {
   id: string;
-  formas: readonly "pix"[];
+  formas: readonly ("pix" | "link")[];
+  /** As moedas (ISO 4217) que aceita. Ausente: só a moeda padrão do produto. */
+  moedas?: readonly string[];
   dadosDoPagador: readonly "documento"[];
   devolveLink: boolean;
   devolveCopiaECola: boolean;
@@ -115,6 +127,8 @@ export interface Instrumento {
   cancelavel: boolean;
   conciliavel: boolean;
   minimoCents: number;
+  /** Quantos dias à frente o prazo pode ficar. Ausente: o limite do CRM. */
+  prazoMaximoDias?: number;
 
   /** Pré-voo, antes de reservar. `null` = não falta nada. */
   faltaDoPagador(ctx: ContextoDoRecebimento, pagador: Pagador): Promise<"documento" | "documento_invalido" | null>;
@@ -139,15 +153,19 @@ export interface AdaptadorDeRecebimento {
   /** Para limpar a chave de erros e logs. */
   padraoDaChave: RegExp;
   modoDaChave(chave: string): Modo | null;
+  /** A chave não diz se é de teste: a pessoa escolhe ao conectar, e `testarConexao` recusa com `falta_modo` sem isso. */
+  pedeOModo?: true;
   testarConexao(ctx: ContextoDoRecebimento): Promise<ResultadoDaConexao>;
   /** O segredo é gerado e guardado (cifrado) por quem chama, ANTES desta chamada. */
   prepararAviso(ctx: ContextoDoRecebimento, aviso: { url: string; segredo: string; email: string }): Promise<AvisoPreparado>;
   /** `null` = o aviso não existe mais no gateway. */
   lerAviso(ctx: ContextoDoRecebimento, avisoId: string): Promise<{ ligado: boolean; filaInterrompida: boolean } | null>;
   removerAviso(ctx: ContextoDoRecebimento, avisoId: string): Promise<void>;
-  /** `null` = não autêntico (401). Corpo estranho com segredo certo devolve pista vazia. */
-  verificarAviso(corpoCru: string, headers: Headers, segredo: string): PistaDoAviso | null;
+  /** `parametros` são os da URL do aviso: é onde volta o segredo do gateway que não o manda em cabeçalho. `null` = não autêntico (401). Corpo estranho com segredo certo devolve pista vazia. */
+  verificarAviso(corpoCru: string, headers: Headers, segredo: string, parametros: URLSearchParams): PistaDoAviso | null;
   instrumentos: Readonly<Record<string, Instrumento>>;
+  /** Qual dos instrumentos o CRM usa ao cobrar. Ausente: `pix_cobranca`. */
+  instrumentoPadrao?: string;
 }
 
 /**

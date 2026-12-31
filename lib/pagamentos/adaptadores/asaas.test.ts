@@ -50,6 +50,8 @@ const QR = { "GET /payments/pay_1/pixQrCode": { corpo: { payload: PIX, expiratio
 const pedido: PedidoDeCobranca = {
   pagador: { contatoRef: CONTATO, nome: "Maria", documento: CPF },
   valorCents: 15010,
+  moeda: "BRL",
+  avisoUrl: null,
   venceNoDia: "2026-12-30",
   descricao: "Consulta",
   referencia: "REF1",
@@ -263,10 +265,10 @@ describe("o aviso", () => {
 
   it("⭐ só o segredo certo passa; o id do evento sai inteiro", () => {
     const corpo = JSON.stringify({ id: "evt_abc&123", event: "PAYMENT_RECEIVED", payment: { id: "pay_1", externalReference: "REF1", status: "RECEIVED" } });
-    const com = (token: string, c = corpo) => adaptadorAsaas.verificarAviso(c, new Headers({ "asaas-access-token": token }), AVISO.segredo);
+    const com = (token: string, c = corpo) => adaptadorAsaas.verificarAviso(c, new Headers({ "asaas-access-token": token }), AVISO.segredo, new URLSearchParams());
     expect(com(AVISO.segredo)).toEqual({ eventoId: "evt_abc&123", tipo: "PAYMENT_RECEIVED", provedorRef: "pay_1", referencia: "REF1" });
     expect(com("errado")).toBeNull();
-    expect(adaptadorAsaas.verificarAviso(corpo, new Headers(), AVISO.segredo)).toBeNull();
+    expect(adaptadorAsaas.verificarAviso(corpo, new Headers(), AVISO.segredo, new URLSearchParams())).toBeNull();
     // Autêntico e ilegível: pista vazia (200), senão o Asaas para a fila.
     expect(com(AVISO.segredo, "<html>")).toMatchObject({ provedorRef: null, referencia: null });
   });

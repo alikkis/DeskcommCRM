@@ -32,6 +32,12 @@ describe("os cinco números", () => {
     expect(total).toMatchObject({ enviadas: 3, pagas: 1, recebido_cents: 6_000 });
   });
 
+  it("soma na moeda da conta: a venda em hryvnia não some nem se mistura com a em reais", () => {
+    const linhas = [paga(1, { moeda: "UAH" }), paga(1, { moeda: "BRL", valor_cents: 70_000, valor_pago_cents: 70_000 })];
+    expect(calcularNumeros(linhas, "UAH").total).toMatchObject({ pagas: 2, cobrado_cents: 10_000, recebido_cents: 10_000 });
+    expect(calcularNumeros(linhas).total).toMatchObject({ recebido_cents: 70_000 });
+  });
+
   it("sem nada, não divide por zero nem inventa tempo", () => {
     expect(calcularNumeros([])).toEqual({ total: { enviadas: 0, pagas: 0, cobrado_cents: 0, recebido_cents: 0, tempo_ate_pagar_ms: null }, pessoas: [], agentes: [] });
   });

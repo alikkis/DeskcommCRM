@@ -15,6 +15,7 @@ import { PERIODOS_EM_DIAS, type AcertoDoAgente, type Numeros } from "@/lib/pagam
 type Grupo = Numeros & { id: string; nome: string };
 interface Leitura {
   truncado: boolean;
+  moeda: string;
   total: Numeros;
   pessoas: Grupo[];
   agentes: (Grupo & { acerto: AcertoDoAgente })[];
@@ -40,7 +41,7 @@ export function NumerosDosPagamentos({ dias, onDias, onAbrir }: { dias: number; 
     staleTime: 60_000,
     queryFn: async () => (await apiClient.get<{ data: Leitura }>(`/api/v1/pagamentos/numeros?dias=${dias}`)).data,
   });
-  const dinheiro = (cents: number) => formatCents(cents, MOEDA_PADRAO);
+  const dinheiro = (cents: number) => formatCents(cents, consulta.data?.moeda ?? MOEDA_PADRAO);
   const porcento = (n: Numeros) => (n.enviadas === 0 ? "—" : new Intl.NumberFormat(idioma, { style: "percent" }).format(n.pagas / n.enviadas));
   const tempo = (n: Numeros) => (n.tempo_ate_pagar_ms === null ? "—" : duracao(n.tempo_ate_pagar_ms, idioma));
   const d = consulta.data;

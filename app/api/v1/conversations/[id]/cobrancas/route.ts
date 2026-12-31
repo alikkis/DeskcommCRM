@@ -10,15 +10,17 @@ import { z } from "zod";
 
 import { chaveDaRequisicao } from "@/lib/api/idempotency";
 import { fail, ok } from "@/lib/api/wrappers";
+import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { conversaForaDoAlcance } from "@/lib/inbox/conversa-ao-alcance";
-import { adaptadorDeRecebimento } from "@/lib/pagamentos/adaptadores";
+import { adaptadorDeRecebimento, instrumentoPadrao, prazoMaximoDoGateway } from "@/lib/pagamentos/adaptadores";
 import { lerAjustes } from "@/lib/pagamentos/ajustes";
 import { PIX_DA_EMPRESA, cobrancaParaTela, lerCobranca } from "@/lib/pagamentos/cobranca";
-import { criarCobranca, INSTRUMENTO_PADRAO, MAXIMO_DE_ABERTAS_POR_CONTATO, type MotivoDaRecusaDaCobranca } from "@/lib/pagamentos/cobrar";
+import { criarCobranca, MAXIMO_DE_ABERTAS_POR_CONTATO, type MotivoDaRecusaDaCobranca } from "@/lib/pagamentos/cobrar";
 import { contaAtiva } from "@/lib/pagamentos/conta";
 import { hojeNaEmpresa } from "@/lib/pagamentos/dia";
 import { FRASE_DO_IMPEDIMENTO, entregarCobranca, prepararEntrega } from "@/lib/pagamentos/entregar";
+import { somarDias } from "@/lib/pagamentos/pedido-da-ia";
 import { AO_PAGAR, VALOR_MAXIMO_CENTS } from "@/lib/pagamentos/vocabulario";
 import { createClient } from "@/lib/supabase/server";
 
@@ -46,9 +48,12 @@ const FRASE_DA_RECUSA: Record<MotivoDaRecusaDaCobranca, string> = {
   sem_conta: "Conecte uma conta em Receber pagamentos para cobrar.",
   sem_chave_pix: "Cadastre a chave Pix da empresa em Receber pagamentos para cobrar assim.",
   conta_nao_abre: "A conta de recebimento precisa ser conectada de novo em Receber pagamentos.",
+  moeda_nao_aceita: "A conta conectada não cobra na moeda da empresa. Confira a moeda da empresa ou conecte outra conta em Receber pagamentos.",
   valor_invalido: "Informe um valor válido.",
   valor_abaixo_do_minimo: "O valor está abaixo do mínimo aceito pelo meio de pagamento.",
   prazo_invalido: "Escolha um prazo entre hoje e um ano.",
+  prazo_longo_demais: "O meio de pagamento aceita prazo de até {dias} dias. Escolha um dia mais próximo.",
+  talvez_exija_itens: "O meio de pagamento recusou os dados desta cobrança, e nada foi criado. Se a conta emite cupom fiscal, ele exige a lista de itens, que o sistema ainda não envia. Use uma conta sem cupom fiscal ou cobre pelo painel do banco.",
   contato_indisponivel: "Este contato não está mais disponível para cobrança.",
   negocio_invalido: "O negócio escolhido não está mais aberto.",
   limite_de_abertas: "Este contato já tem cobranças abertas demais. Cancele uma antes de criar outra.",
@@ -83,12 +88,14 @@ export async function GET(_req: NextRequest, ctx: Contexto) {
   if (!p.ok) return p.response;
   const { admin, organizationId, conversationId, requestId, t } = p;
   try {
-    const [conta, entrega, hoje, ajustes] = await Promise.all([
+    const [conta, entrega, hoje, ajustes, moeda] = await Promise.all([
       contaAtiva(admin, organizationId),
       prepararEntrega(admin, { organizationId, conversationId, userId: p.user.id }),
       hojeNaEmpresa(admin, organizationId),
       lerAjustes(admin, organizationId),
+      moedaDaOrganizacao(admin, organizationId),
     ]);
+    const adaptador = conta && adaptadorDeRecebimento(conta.provider);
     // Pela sessão: a pessoa só escolhe entre os negócios que enxerga.
     const { data: negocios, error } = entrega?.contactId
       ? await p.sessao
@@ -106,8 +113,10 @@ export async function GET(_req: NextRequest, ctx: Contexto) {
         conectada: conta !== null,
         pix_da_empresa: ajustes.pix !== null,
         teste: conta?.mode === "teste",
-        minimo_cents: conta ? (adaptadorDeRecebimento(conta.provider)?.instrumentos[INSTRUMENTO_PADRAO]?.minimoCents ?? 0) : 0,
+        minimo_cents: (adaptador && instrumentoPadrao(adaptador)?.instrumento.minimoCents) ?? 0,
+        moeda,
         hoje,
+        prazo_ate: somarDias(hoje, prazoMaximoDoGateway(conta?.provider)),
         impedimento: entrega?.impedimento ? { motivo: entrega.impedimento, mensagem: t(FRASE_DO_IMPEDIMENTO[entrega.impedimento]) } : null,
         cobravel: entrega?.contactId != null && entrega.impedimento !== "conversa_de_grupo" && entrega.impedimento !== "contato_pessoal",
         negocios: (negocios ?? []).map((n) => ({ id: n.id as string, titulo: (n.title as string | null) ?? "" })),
@@ -179,7 +188,7 @@ export async function POST(req: NextRequest, ctx: Contexto) {
     }
     if (!r.ok) {
       const fora = r.motivo === "gateway_fora";
-      return fail("cobranca_recusada", t(FRASE_DA_RECUSA[r.motivo]), fora ? 503 : 422, {
+      return fail("cobranca_recusada", t(FRASE_DA_RECUSA[r.motivo]).replace("{dias}", String(r.detalhe?.maximo_dias ?? "")), fora ? 503 : 422, {
         requestId,
         details: { motivo: r.motivo, ...(r.detalhe ?? {}), ...(r.motivo === "limite_de_abertas" ? { maximo: MAXIMO_DE_ABERTAS_POR_CONTATO } : {}) },
       });

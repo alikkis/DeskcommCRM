@@ -28,11 +28,11 @@ export interface Numeros {
   tempo_ate_pagar_ms: number | null;
 }
 
-function somar(linhas: readonly LinhaDosNumeros[]): Numeros {
+function somar(linhas: readonly LinhaDosNumeros[], moeda: string): Numeros {
   const enviadas = linhas.filter(enviada);
   const pagas = enviadas.filter((l) => l.status === "paga");
-  // ponytail: só a moeda do produto entra na soma; outra moeda só existe no modo manual.
-  const emReais = (l: LinhaDosNumeros) => l.moeda === MOEDA_PADRAO;
+  // ponytail: só uma moeda entra na soma, a da empresa; quem trocou de moeda vê a de agora.
+  const naMoeda = (l: LinhaDosNumeros) => l.moeda === moeda;
   const tempos = pagas
     .filter((l) => l.prova !== "baixa_manual")
     .map((l) => Date.parse(l.pago_em!) - Date.parse(l.enviado_em ?? l.created_at))
@@ -42,8 +42,8 @@ function somar(linhas: readonly LinhaDosNumeros[]): Numeros {
   return {
     enviadas: enviadas.length,
     pagas: pagas.length,
-    cobrado_cents: enviadas.filter(emReais).reduce((s, l) => s + Number(l.valor_cents), 0),
-    recebido_cents: pagas.filter(emReais).reduce((s, l) => s + Number(l.valor_pago_cents ?? l.valor_cents) - Number(l.valor_devolvido_cents ?? 0), 0),
+    cobrado_cents: enviadas.filter(naMoeda).reduce((s, l) => s + Number(l.valor_cents), 0),
+    recebido_cents: pagas.filter(naMoeda).reduce((s, l) => s + Number(l.valor_pago_cents ?? l.valor_cents) - Number(l.valor_devolvido_cents ?? 0), 0),
     tempo_ate_pagar_ms: tempos.length === 0 ? null : tempos.length % 2 ? tempos[meio]! : (tempos[meio - 1]! + tempos[meio]!) / 2,
   };
 }
@@ -66,19 +66,19 @@ function agrupar(linhas: readonly LinhaDosNumeros[], de: (l: LinhaDosNumeros) =>
   return [...grupos];
 }
 
-export function calcularNumeros(linhas: readonly LinhaDosNumeros[]) {
+export function calcularNumeros(linhas: readonly LinhaDosNumeros[], moeda: string = MOEDA_PADRAO) {
   const quantas = (ls: readonly LinhaDosNumeros[], f: (l: LinhaDosNumeros) => boolean) => ls.filter(f).length;
   return {
-    total: somar(linhas),
+    total: somar(linhas, moeda),
     // Sugestão aprovada é de quem aprovou; cobrança que a IA fez sozinha é do agente.
     pessoas: agrupar(linhas, (l) => l.criado_por_user_id)
-      .map(([id, ls]) => ({ id, ...somar(ls) }))
+      .map(([id, ls]) => ({ id, ...somar(ls, moeda) }))
       .filter((g) => g.enviadas > 0)
       .sort((a, b) => b.recebido_cents - a.recebido_cents || b.enviadas - a.enviadas),
     agentes: agrupar(linhas, (l) => l.criado_por_agente_id)
       .map(([id, ls]) => ({
         id,
-        ...somar(ls.filter((l) => l.criado_por_user_id === null)),
+        ...somar(ls.filter((l) => l.criado_por_user_id === null), moeda),
         acerto: {
           pedidas: ls.length,
           // Sem instrumento, nunca passou de sugestão.

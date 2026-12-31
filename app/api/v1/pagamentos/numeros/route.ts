@@ -7,6 +7,7 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
+import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
 import { TABELA_DE_COBRANCAS } from "@/lib/pagamentos/cobranca";
 import { contasDeTeste } from "@/lib/pagamentos/conta";
 import { COLUNAS_DOS_NUMEROS, calcularNumeros, type LinhaDosNumeros } from "@/lib/pagamentos/numeros";
@@ -47,7 +48,8 @@ export async function GET(req: NextRequest) {
       }>;
     });
     if (erro) throw new Error("números ilegíveis");
-    const { total, pessoas, agentes } = calcularNumeros(linhas);
+    const moeda = await moedaDaOrganizacao(admin, organizationId);
+    const { total, pessoas, agentes } = calcularNumeros(linhas, moeda);
 
     const nomes = await nomesDosAtendentes(organizationId, pessoas.map((g) => g.id));
     const { data: ias, error: erroDasIas } = agentes.length
@@ -58,6 +60,7 @@ export async function GET(req: NextRequest) {
     return ok(
       {
         truncado,
+        moeda,
         total,
         pessoas: pessoas.map((g) => {
           const full_name = nomes.get(g.id) ?? null;

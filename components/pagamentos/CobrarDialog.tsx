@@ -22,7 +22,8 @@ import { randomId } from "@/lib/random-id";
 
 import type { CobrancaDaTela } from "./situacao";
 
-const MOEDA = "BRL";
+/** A chave Pix da empresa só recebe em reais. */
+const MOEDA_DO_PIX = "BRL";
 
 export interface Preparo {
   conectada: boolean;
@@ -30,7 +31,11 @@ export interface Preparo {
   pix_da_empresa: boolean;
   teste: boolean;
   minimo_cents: number;
+  /** A da empresa: é nela que a conta conectada cobra. */
+  moeda: string;
   hoje: string;
+  /** O último dia que a conta conectada aceita como prazo. */
+  prazo_ate: string;
   impedimento: { motivo: string; mensagem: string } | null;
   cobravel: boolean;
   negocios: { id: string; titulo: string }[];
@@ -102,7 +107,8 @@ function Formulario({ conversationId, preparo, onClose, sugestao }: { conversati
   const chave = useRef(randomId());
   const emVoo = useRef(false);
 
-  const cents = parseReaisToCents(valor, MOEDA);
+  const moeda = pelaChave ? MOEDA_DO_PIX : preparo.moeda;
+  const cents = parseReaisToCents(valor, moeda);
   const abaixo = cents !== null && cents > 0 && !pelaChave && cents < preparo.minimo_cents;
   const valido = cents !== null && cents > 0 && !abaixo && descricao.trim() !== "" && venceEm >= preparo.hoje && (pelaChave || !pedeDocumento || documento.trim() !== "");
 
@@ -192,13 +198,13 @@ function Formulario({ conversationId, preparo, onClose, sugestao }: { conversati
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field
           label={t("Valor")}
-          error={abaixo ? t("O mínimo é {valor}.").replace("{valor}", formatCents(preparo.minimo_cents, MOEDA)) : undefined}
-          description={cents ? formatCents(cents, MOEDA) : undefined}
+          error={abaixo ? t("O mínimo é {valor}.").replace("{valor}", formatCents(preparo.minimo_cents, moeda)) : undefined}
+          description={cents ? formatCents(cents, moeda) : undefined}
         >
           <Input id="cobrar-valor" inputMode="decimal" placeholder="150,00" value={valor} onChange={(e) => setValor(e.target.value)} autoFocus />
         </Field>
         <Field label={t("Pagar até")}>
-          <Input id="cobrar-prazo" type="date" min={preparo.hoje} value={venceEm} onChange={(e) => setVenceEm(e.target.value)} />
+          <Input id="cobrar-prazo" type="date" min={preparo.hoje} max={pelaChave ? undefined : preparo.prazo_ate} value={venceEm} onChange={(e) => setVenceEm(e.target.value)} />
         </Field>
       </div>
       <Field label={t("Descrição")} description={t("O cliente lê esta frase.")}>

@@ -14,11 +14,13 @@ import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Actor } from "@/lib/api/handlers/types";
+import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
 import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { ErroDoProvedor } from "@/lib/erro-do-provedor";
 import { logger } from "@/lib/logger";
 import { MOEDA_PADRAO } from "@/lib/money";
 
+import { aceitaMoeda, instrumentoPadrao } from "./adaptadores";
 import { type Instrumento, nadaFoiCriado, type CobrancaLida, type MeiosDePagar } from "./adaptadores/porta";
 import { novoTokenDoAviso } from "./assinatura";
 import { lerAjustes } from "./ajustes";
@@ -30,15 +32,12 @@ import { auditarCobranca, registrarNaLinhaDoTempo, tocarMensagens } from "./efei
 import { hojeNaEmpresa } from "./dia";
 import { montarCodigoPix, type PixDaEmpresa } from "./pix-da-empresa";
 import { negocioAbertoUnico } from "./registrar";
-import { VALOR_MAXIMO_CENTS, type AoPagar, type OrigemDoRecebimento } from "./vocabulario";
+import { PRAZO_MAXIMO_EM_DIAS, VALOR_MAXIMO_CENTS, type AoPagar, type OrigemDoRecebimento } from "./vocabulario";
 
-/** Só Pix na Entrega 1. */
-export const INSTRUMENTO_PADRAO = "pix_cobranca";
 /** Aberta = `criando` ou `pendente`. Segura o clique repetido e a conversa que vira cobrança em série. */
 export const MAXIMO_DE_ABERTAS_POR_CONTATO = 5;
 /** Em 24 horas, contando as que já acabaram. */
 export const MAXIMO_POR_CONTATO_NO_DIA = 10;
-export const PRAZO_MAXIMO_EM_DIAS = 365;
 /** Uma criação sem resposta só é dada como perdida depois disto: o gateway pode demorar a listá-la. */
 export const CARENCIA_DO_CRIANDO_MS = 15 * 60_000;
 /** Antes disto, quem criou ainda pode estar gravando: ninguém mais mexe na reserva. */
@@ -77,9 +76,12 @@ export type MotivoDaRecusaDaCobranca =
   | "sem_conta"
   | "sem_chave_pix"
   | "conta_nao_abre"
+  | "moeda_nao_aceita"
   | "valor_invalido"
   | "valor_abaixo_do_minimo"
   | "prazo_invalido"
+  | "prazo_longo_demais"
+  | "talvez_exija_itens"
   | "contato_indisponivel"
   | "negocio_invalido"
   | "sugestao_ja_decidida"
@@ -96,15 +98,15 @@ export type ResultadoDaCobranca =
   | { ok: true; cobranca: Cobranca; repetida: boolean }
   /** O gateway não respondeu: a linha existe como `criando`, e quem a resolve é a conferência. */
   | { ok: false; motivo: "ainda_criando"; cobranca: Cobranca }
-  | { ok: false; motivo: MotivoDaRecusaDaCobranca; detalhe?: { minimo_cents?: number; codigo?: string } };
+  | { ok: false; motivo: MotivoDaRecusaDaCobranca; detalhe?: { minimo_cents?: number; maximo_dias?: number; codigo?: string } };
 
-export function prazoValido(venceEm: string, hoje: string): boolean {
+export function prazoValido(venceEm: string, hoje: string, maximoDias = PRAZO_MAXIMO_EM_DIAS): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(venceEm)) return false;
   const dia = Date.parse(`${venceEm}T00:00:00Z`);
   // `2026-02-31` vira março no Date: a volta tem de bater.
   if (Number.isNaN(dia) || new Date(dia).toISOString().slice(0, 10) !== venceEm) return false;
   const dias = (dia - Date.parse(`${hoje}T00:00:00Z`)) / 86_400_000;
-  return dias >= 0 && dias <= PRAZO_MAXIMO_EM_DIAS;
+  return dias >= 0 && dias <= maximoDias;
 }
 
 async function daChave(admin: SupabaseClient, p: PedidoDaCobranca): Promise<Cobranca | null> {
@@ -133,11 +135,17 @@ export async function criarCobranca(admin: SupabaseClient, p: PedidoDaCobranca):
   const via = p.pelaChaveDaEmpresa ? await viaDaChave(admin, p.organizationId) : await viaDaConta(admin, p.organizationId);
   if (via.motivo !== undefined) return { ok: false, motivo: via.motivo };
 
+  // A chave Pix só recebe em reais; pela conta, vale a moeda da empresa.
+  const moeda = via.conta ? await moedaDaOrganizacao(admin, p.organizationId) : MOEDA_PADRAO;
+  if (via.conta && !aceitaMoeda(via.conta.instrumento, moeda)) return { ok: false, motivo: "moeda_nao_aceita" };
   if (!Number.isInteger(p.valorCents) || p.valorCents <= 0 || p.valorCents > VALOR_MAXIMO_CENTS) return { ok: false, motivo: "valor_invalido" };
   if (via.conta && p.valorCents < via.conta.instrumento.minimoCents) {
     return { ok: false, motivo: "valor_abaixo_do_minimo", detalhe: { minimo_cents: via.conta.instrumento.minimoCents } };
   }
-  if (!prazoValido(p.venceEm, await hojeNaEmpresa(admin, p.organizationId))) return { ok: false, motivo: "prazo_invalido" };
+  const hoje = await hojeNaEmpresa(admin, p.organizationId);
+  if (!prazoValido(p.venceEm, hoje)) return { ok: false, motivo: "prazo_invalido" };
+  const maximoDias = via.conta?.instrumento.prazoMaximoDias;
+  if (maximoDias !== undefined && !prazoValido(p.venceEm, hoje, maximoDias)) return { ok: false, motivo: "prazo_longo_demais", detalhe: { maximo_dias: maximoDias } };
 
   const { data: contatoLido, error: erroDoContato } = await admin
     .from("contacts")
@@ -198,12 +206,12 @@ export async function criarCobranca(admin: SupabaseClient, p: PedidoDaCobranca):
   const comum = {
     lead_id: leadId,
     ...(via.conta
-      ? { provedor: via.conta.aberta.linha.provider, gateway_id: via.conta.aberta.linha.id, instrumento: INSTRUMENTO_PADRAO, status: "criando" }
+      ? { provedor: via.conta.aberta.linha.provider, gateway_id: via.conta.aberta.linha.id, instrumento: via.conta.instrumentoId, status: "criando" }
       : // Não há gateway a esperar: nasce pronta. E não vence sozinha, porque ninguém saberia se foi paga.
         { provedor: PIX_DA_EMPRESA, gateway_id: null, instrumento: PIX_DA_EMPRESA, status: "pendente", pix_copia_e_cola: montarCodigoPix(via.pix, p.valorCents, referencia) }),
     referencia,
     valor_cents: p.valorCents,
-    moeda: MOEDA_PADRAO,
+    moeda,
     descricao: p.descricao,
     vence_em: p.venceEm,
     ...(p.venceSozinha && via.conta ? { valida_ate: p.venceEm } : {}),
@@ -256,9 +264,11 @@ export async function criarCobranca(admin: SupabaseClient, p: PedidoDaCobranca):
     criada = await instrumento.criarCobranca(aberta.ctx, {
       pagador,
       valorCents: p.valorCents,
+      moeda,
       venceNoDia: p.venceEm,
       descricao: p.descricao,
       referencia: reserva.referencia!,
+      avisoUrl: aberta.avisoUrl ?? null,
     });
   } catch (e) {
     if (!nadaFoiCriado(e)) {
@@ -290,12 +300,12 @@ async function contarCriacao(admin: SupabaseClient, c: Cobranca, p: PedidoDaCobr
 
 type SemVia = { motivo: MotivoDaRecusaDaCobranca };
 
-async function viaDaConta(admin: SupabaseClient, organizationId: string): Promise<SemVia | { motivo?: undefined; conta: { aberta: ContaAberta; instrumento: Instrumento } }> {
+async function viaDaConta(admin: SupabaseClient, organizationId: string): Promise<SemVia | { motivo?: undefined; conta: { aberta: ContaAberta; instrumentoId: string; instrumento: Instrumento } }> {
   const linha = await contaAtiva(admin, organizationId);
   if (!linha) return { motivo: "sem_conta" };
   const aberta = abrirConta(linha);
-  const instrumento = aberta?.adaptador.instrumentos[INSTRUMENTO_PADRAO];
-  return aberta && instrumento ? { conta: { aberta, instrumento } } : { motivo: "conta_nao_abre" };
+  const padrao = aberta && instrumentoPadrao(aberta.adaptador);
+  return aberta && padrao ? { conta: { aberta, instrumentoId: padrao.id, instrumento: padrao.instrumento } } : { motivo: "conta_nao_abre" };
 }
 
 async function viaDaChave(admin: SupabaseClient, organizationId: string): Promise<SemVia | { motivo?: undefined; conta: null; pix: PixDaEmpresa }> {
@@ -308,7 +318,8 @@ function recusaDoGateway(e: unknown, organizationId: string): ResultadoDaCobranc
   logger.warn("pagamentos.gateway_recusou", { organization_id: organizationId, status: e.status, codigo: e.codigo });
   if (e.codigo === "documento_obrigatorio") return { ok: false, motivo: "falta_documento" };
   if (e.codigo === "documento_invalido" || e.codigo === "invalid_cpfCnpj") return { ok: false, motivo: "documento_invalido" };
-  if (e.status === 401 || e.codigo === "sem_chave") return { ok: false, motivo: "chave_recusada", detalhe: { codigo: e.codigo } };
+  if (e.codigo === "talvez_exija_itens") return { ok: false, motivo: e.codigo, detalhe: { codigo: e.codigo } };
+  if (e.credencialInvalida || e.status === 401 || e.codigo === "sem_chave") return { ok: false, motivo: "chave_recusada", detalhe: { codigo: e.codigo } };
   if (e.transitorio) return { ok: false, motivo: "gateway_fora" };
   // Sempre com código: sem ele, `gateway_recusou` quer dizer que a conferência encerrou a que ficou sem resposta.
   return { ok: false, motivo: "gateway_recusou", detalhe: { codigo: e.codigo || "recusado" } };
@@ -338,7 +349,7 @@ export async function resolverCriando(admin: SupabaseClient, reserva: Cobranca, 
     if (!adotada) {
       if (Date.now() - Date.parse(reserva.created_at) < CARENCIA_DO_CRIANDO_MS) return false;
       const encerrada = await mudarSe(admin, reserva, { status: "cancelada", cancelada_em: new Date().toISOString() });
-      if (encerrada) await avisarSobreCobranca(admin, reserva.organization_id, reserva.id, { titulo: "Uma cobrança não foi criada", corpo: "O meio de pagamento não respondeu, e a cobrança não existe lá. Nada foi enviado ao cliente. Antes de criar de novo, veja na conversa se já saiu outra.", teste: reserva.conta?.mode === "teste" });
+      if (encerrada) await avisarSobreCobranca(admin, reserva.organization_id, reserva.id, { titulo: "Uma cobrança não foi confirmada", corpo: "O meio de pagamento não respondeu, e não foi possível confirmar se a cobrança existe lá. Nada foi enviado ao cliente. Antes de criar de novo, veja na conversa se já saiu outra.", teste: reserva.conta?.mode === "teste" });
       return encerrada !== null;
     }
     const meios = await instrumento.lerMeiosDePagar(aberta.ctx, adotada.provedorRef);
