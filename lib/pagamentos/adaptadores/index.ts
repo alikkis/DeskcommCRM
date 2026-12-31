@@ -8,11 +8,13 @@ import { MOEDA_PADRAO } from "@/lib/money";
 import { PRAZO_MAXIMO_EM_DIAS } from "../vocabulario";
 import { adaptadorAsaas } from "./asaas";
 import { adaptadorMonobank } from "./monobank";
+import { adaptadorPagarme } from "./pagarme";
 import type { AdaptadorDeRecebimento, Instrumento } from "./porta";
 
 export const ADAPTADORES_DE_RECEBIMENTO: Readonly<Record<string, AdaptadorDeRecebimento>> = Object.freeze({
   asaas: adaptadorAsaas,
   monobank: adaptadorMonobank,
+  pagarme: adaptadorPagarme,
 });
 
 /** `null` se o gateway gravado na conta não existe neste servidor. */

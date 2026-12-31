@@ -30,11 +30,15 @@ const corpoSchema = z.strictObject({
   confirmacao: z.string().trim().max(200).optional(),
 });
 
-const FRASE_DA_RECUSA: Record<MotivoDaRecusa, string> = {
-  chave_invalida: "O Asaas não aceitou esta chave. Confira se copiou a chave de API inteira (começa com $aact_).",
-  sem_permissao: "Esta chave do Asaas não tem permissão para cobrar. Gere uma chave nova no Asaas, em Integrações › Chaves de API.",
-  provedor_fora: "O Asaas não respondeu. Tente de novo em alguns minutos.",
+const FRASE_DA_RECUSA: Record<Exclude<MotivoDaRecusa, "chave_invalida">, string> = {
+  sem_permissao: "Esta chave do {meio} não tem permissão para cobrar. Gere uma chave nova no {meio}.",
+  provedor_fora: "O {meio} não respondeu. Tente de novo em alguns minutos.",
   falta_modo: "Diga se esta chave é de teste ou de produção.",
+};
+const FRASE_DA_CHAVE_INVALIDA: Record<string, string> = {
+  asaas: "O Asaas não aceitou esta chave. Confira se copiou a chave de API inteira (começa com $aact_).",
+  monobank: "O monobank não aceitou este token. Confira se copiou o token inteiro, sem espaços.",
+  pagarme: "O Pagar.me não aceitou esta chave. Confira se copiou a chave secreta inteira (começa com sk_) e se a conta não limita os endereços IP que podem usá-la.",
 };
 
 export async function GET() {
@@ -105,7 +109,8 @@ export async function POST(req: NextRequest) {
       });
     }
     if (!r.ok) {
-      return fail("chave_recusada", t(FRASE_DA_RECUSA[r.motivo]), r.motivo === "provedor_fora" ? 503 : 422, { requestId, details: { motivo: r.motivo } });
+      const frase = t(r.motivo === "chave_invalida" ? FRASE_DA_CHAVE_INVALIDA[adaptador.id]! : FRASE_DA_RECUSA[r.motivo]).replaceAll("{meio}", adaptador.nome);
+      return fail("chave_recusada", frase, r.motivo === "provedor_fora" ? 503 : 422, { requestId, details: { motivo: r.motivo } });
     }
     await audit({
       action: `pagamento.conta_${r.acao === "chave_trocada" ? "chave_trocada" : r.acao === "conta_trocada" ? "trocada" : "conectada"}`,

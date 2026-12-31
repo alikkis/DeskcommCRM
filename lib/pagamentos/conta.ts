@@ -191,6 +191,7 @@ async function gravar(admin: SupabaseClient, linha: Pick<LinhaDaConta, "id" | "o
 export interface PassoManual {
   url: string;
   eventos: string[];
+  usuario?: string;
   /** Mostrado uma vez. */
   segredo: string;
 }
