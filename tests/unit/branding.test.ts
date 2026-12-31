@@ -1130,6 +1130,11 @@ const HOSTS_DECLARADOS: Record<string, EntradaDeHost> = {
     motivo:
       "endpoint de PRODUÇÃO da API do Asaas (`lib/cobranca/provedores/asaas.ts`): Pix e boleto recorrentes com que o DONO da instalação cobra as empresas dele, com a chave da conta Asaas DELE. Destino do request, não marca.",
   },
+  "api.monobank.ua": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "endpoint da API de adquirência do monobank (`lib/pagamentos/adaptadores/monobank.ts`), o mesmo para teste e produção: é por onde a empresa ucraniana cobra os clientes dela, com o token da conta dela (ADR-0009). Destino do request, não marca.",
+  },
   "www.asaas.com": {
     categoria: "CONSOLE",
     motivo:
