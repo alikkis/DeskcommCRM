@@ -6,7 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { MOEDA_PADRAO, formatCents } from "@/lib/money";
+import { formatCents } from "@/lib/money";
 
 import { novoTokenDoAviso } from "./assinatura";
 import { avisarSobreCobranca } from "./avisos";
@@ -24,6 +24,7 @@ export interface Sugestao {
   agentId: string;
   provedor: string;
   valorCents: number;
+  moeda: string;
   descricao: string;
   /** A mensagem do cliente que pediu: a mesma mensagem não abre duas sugestões. */
   chave: string;
@@ -37,6 +38,7 @@ export async function sugerirCobranca(admin: SupabaseClient, s: Sugestao): Promi
     .eq("contact_id", s.contactId)
     .eq("status", "sugerida")
     .eq("valor_cents", s.valorCents)
+    .eq("moeda", s.moeda)
     .eq("descricao", s.descricao)
     .limit(1)
     .maybeSingle();
@@ -54,7 +56,7 @@ export async function sugerirCobranca(admin: SupabaseClient, s: Sugestao): Promi
       provedor: s.provedor,
       aviso_token_hash: novoTokenDoAviso().hash,
       valor_cents: s.valorCents,
-      moeda: MOEDA_PADRAO,
+      moeda: s.moeda,
       status: "sugerida",
       descricao: s.descricao,
       origem: "ia",

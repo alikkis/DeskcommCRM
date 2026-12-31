@@ -207,6 +207,7 @@ async function lerCrua(chamar: ChamarAsaas, provedorRef: string): Promise<Cobran
 const pixCobranca: Instrumento = {
   id: "pix_cobranca",
   formas: ["pix"],
+  moedas: ["BRL"],
   dadosDoPagador: ["documento"],
   devolveLink: true,
   devolveCopiaECola: true,

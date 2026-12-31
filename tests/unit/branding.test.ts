@@ -364,7 +364,7 @@ const MARCA_CONGELADA: Record<string, EntradaDeMarca> = {
   "lib/branding.ts": {
     categoria: "PADRAO",
     motivo:
-      "é a DEFINIÇÃO da identidade padrão do produto, em um lugar só: o NOME (DEFAULT_APP_NAME, o valor que aparece quando o operador não configurou marca nenhuma) e o ENDEREÇO do repositório (ENDERECO_DO_PROJETO, que não é exportado e só sai por `enderecoDoPedidoDeEstrela`, atrás de `marcaEhADoProduto`). Se uma das duas linhas sumir, some o padrão — e qualquer outro arquivo com o endereço reprova no caso `PRODUTO` da catraca de host",
+      "é a DEFINIÇÃO da identidade padrão do produto, em um lugar só: o NOME (DEFAULT_APP_NAME, o valor que aparece quando o operador não configurou marca nenhuma) e o ENDEREÇO do repositório (ENDERECO_DO_PROJETO, que não é exportado e só sai por `enderecoDoPedidoDeEstrela` e `enderecoDaDocumentacao`, as duas atrás de `marcaEhADoProduto`). Se uma das duas linhas sumir, some o padrão — e qualquer outro arquivo com o endereço reprova no caso `PRODUTO` da catraca de host",
     marcas: ["deskcommcrm", "deskcommcrm"],
   },
   // `lib/video/jitsi.ts` ficou DE FORA por decisão do review do #2441: ele
@@ -880,7 +880,7 @@ const HOSTS_DECLARADOS: Record<string, EntradaDeHost> = {
   "github.com": {
     categoria: "PRODUTO",
     motivo:
-      "repositório do produto, no pedido de estrela (pedir a estrela dentro do produto é decisão do dono, registrada no doc de decisão 572, de 21/12/2026): o produto nunca chama o host, quem abre o link é o dono da instalação. Sai só de `enderecoDoPedidoDeEstrela` (`lib/branding.ts`), que devolve `null` se a marca da instalação ou a da organização não é a do produto — o cliente de um revendedor nunca vê este endereço. O canal de recados (`lib/recados/destinos.ts`) só VALIDA o link de um aviso contra este endereço, por `caminhoNoRepositorioDoProduto`, sem repeti-lo; com marca própria o link não vai à tela (`lib/recados/painel.ts`).",
+      "repositório do produto, no pedido de estrela (pedir a estrela dentro do produto é decisão do dono, registrada no doc de decisão 572, de 21/12/2026): o produto nunca chama o host, quem abre o link é o dono da instalação. Sai só de `enderecoDoPedidoDeEstrela` (`lib/branding.ts`), que devolve `null` se a marca da instalação ou a da organização não é a do produto — o cliente de um revendedor nunca vê este endereço —, e de `enderecoDaDocumentacao` (o guia linkado em Cobrança › Planos), que devolve `null` se a marca da instalação não é a do produto. O canal de recados (`lib/recados/destinos.ts`) só VALIDA o link de um aviso contra este endereço, por `caminhoNoRepositorioDoProduto`, sem repeti-lo; com marca própria o link não vai à tela (`lib/recados/painel.ts`).",
   },
   // ── amostra de FORMATO: chega à tela como prévia, não é destino de chamada ──
   "loja.exemplo": {
@@ -1129,6 +1129,31 @@ const HOSTS_DECLARADOS: Record<string, EntradaDeHost> = {
     categoria: "FORNECEDOR",
     motivo:
       "endpoint de PRODUÇÃO da API do Asaas (`lib/cobranca/provedores/asaas.ts`): Pix e boleto recorrentes com que o DONO da instalação cobra as empresas dele, com a chave da conta Asaas DELE. Destino do request, não marca.",
+  },
+  "api.monobank.ua": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "endpoint da API de adquirência do monobank (`lib/pagamentos/adaptadores/monobank.ts`), o mesmo para teste e produção: é por onde a empresa ucraniana cobra os clientes dela, com o token da conta dela (ADR-0009). Destino do request, não marca.",
+  },
+  "api.pagar.me": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "endpoint da API do Pagar.me (`lib/pagamentos/adaptadores/pagarme.ts`), o mesmo para teste e produção: é por onde a EMPRESA cobra os clientes dela, com a chave da conta dela (ADR-0009). Destino do request, não marca.",
+  },
+  "id.pagar.me": {
+    categoria: "CONSOLE",
+    motivo:
+      "painel do Pagar.me (`app/app/settings/pagamentos/_client.tsx`): é onde a empresa copia a chave da conta dela. Só link que a pessoa abre; o produto nunca chama este host.",
+  },
+  "pagar.me": {
+    categoria: "AMOSTRA",
+    motivo:
+      "não é endereço: é o NOME do meio de pagamento, Pagar.me, que a varredura lê como host. Aparece nas frases da tela Receber pagamentos e nos comentários do adaptador; nunca é chamado.",
+  },
+  "web.monobank.ua": {
+    categoria: "CONSOLE",
+    motivo:
+      "painel do monobank (`app/app/settings/pagamentos/_client.tsx`): é onde a empresa copia o token da conta dela. Só link que a pessoa abre; o produto nunca chama este host.",
   },
   "www.asaas.com": {
     categoria: "CONSOLE",
@@ -1627,6 +1652,8 @@ describe("catraca de host de terceiro no código que embarca", () => {
       // comparada no HTML para detectar endereço/mapa — nunca chamada por causa
       // desta regra, nunca exibida.
       "google.com",
+      // Decisão escrita (ADR-0009): painel do Pagar.me, mesmo caso de `www.asaas.com`.
+      "id.pagar.me",
       // Decisão escrita (spec 24, auditoria de site): marca agregador e conta
       // como link social no raio-X — nunca chamada, nunca exibida (a tela mostra
       // o rótulo traduzido).
@@ -1663,6 +1690,8 @@ describe("catraca de host de terceiro no código que embarca", () => {
       // que o texto aponte. O produto não fala com o host — quem abre o link é a pessoa
       // — e o endereço é do Google, não nosso. Crescimento escrito, como a regra pede.
       "myaccount.google.com",
+      // Decisão escrita (ADR-0009): é o nome do meio de pagamento, não um endereço.
+      "pagar.me",
       "partners.tiendanube.com",
       "platform.deepseek.com",
       "platform.openai.com",
@@ -1696,6 +1725,8 @@ describe("catraca de host de terceiro no código que embarca", () => {
       // aqui, e não em FORNECEDOR, porque o produto NÃO fala com esse host: quem
       // abre o link é o visitante do site. Crescimento escrito, como a regra pede.
       "wa.me",
+      // Decisão escrita (ADR-0009): painel do monobank, mesmo caso de `www.asaas.com`.
+      "web.monobank.ua",
       // Mesma decisão escrita de `wa.me`, um degrau acima: é o destino do
       // link de captura no computador (#5352). Quem abre é o navegador de
       // quem clicou; o produto só responde o 302.
@@ -1728,8 +1759,8 @@ describe("catraca de host de terceiro no código que embarca", () => {
   it("PRODUTO é um host só, e o endereço do projeto mora num arquivo só", () => {
     // A categoria é uma exceção nomeada, não uma porta: um segundo host nela, ou
     // o endereço copiado para outro arquivo, deixaria de passar por
-    // `enderecoDoPedidoDeEstrela` — e é essa função que esconde o endereço
-    // quando a marca não é a do produto.
+    // `enderecoDoPedidoDeEstrela` ou `enderecoDaDocumentacao` — e são essas
+    // funções que escondem o endereço quando a marca não é a do produto.
     const doProduto = Object.entries(HOSTS_DECLARADOS)
       .filter(([, entrada]) => entrada.categoria === "PRODUTO")
       .map(([host]) => host);

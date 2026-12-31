@@ -34,6 +34,7 @@
 import { TEXTOS_CADENCIAS } from "./cadencias";
 import { TEXTOS_CADENCIAS_ORIGINAIS } from "./cadencias-originais";
 import { TEXTOS_HOTELARIA } from "./hotelaria";
+import { TEXTOS_TRABALHADORES } from "./trabalhadores";
 import { entradaDoCatalogo } from "./catalogos";
 import type { Idioma } from "./idiomas";
 import { TEXTOS_AGENDA_CONFIGURACAO } from "./agenda-configuracao";
@@ -265,6 +266,7 @@ export const DICIONARIO: Traducoes = {
   ...TEXTOS_CADENCIAS_ORIGINAIS,
   ...TEXTOS_CADENCIAS,
   ...TEXTOS_HOTELARIA,
+  ...TEXTOS_TRABALHADORES,
   // Operação do dia e relatório diário (lib/operacao, app/app/operacao).
   "não registrado": { es: "no registrado" },
   "outros": { es: "otros" },
@@ -9804,6 +9806,7 @@ export const DICIONARIO: Traducoes = {
   "O escopo actor:module é reservado aos módulos conectados.": { es: "El alcance actor:module está reservado a los módulos conectados." },
   "O escopo integration é reservado às chaves de integração.": { es: "El alcance integration está reservado a las claves de integración." },
   "O escopo aud:mcp é reservado às conexões por autorização.": { es: "El alcance aud:mcp está reservado a las conexiones por autorización." },
+  "O escopo trabalhador é reservado às tarefas dos trabalhadores de IA.": { es: "El alcance trabalhador está reservado a las tareas de los trabajadores de IA." },
   Revogar: { es: "Revocar" },
   "Criar novo token": { es: "Crear nuevo token" },
   "O plaintext será mostrado apenas uma vez.": {
@@ -26763,6 +26766,10 @@ export const DICIONARIO: Traducoes = {
   "Limpar estes filtros": { es: "Limpiar estos filtros" },
   "Campanha duplicada.": { es: "Campaña duplicada." },
   "Abrir cópia": { es: "Abrir copia" },
+  "Como funciona (guia)": { es: "Cómo funciona (guía)" },
+  "Ler a configuração da organização: agentes e roteadores de IA, funis, etiquetas, respostas rápidas, equipe atribuível, janelas de manutenção dos canais e modelos (exige papel de administrador)": {
+    es: "Leer la configuración de la organización: agentes y enrutadores de IA, embudos, etiquetas, respuestas rápidas, equipo asignable, ventanas de mantenimiento de los canales y plantillas (requiere rol de administrador)",
+  },
   "Texto de base anterior à v1.22.0 em uso": {
     es: "Texto base anterior a la v1.22.0 en uso",
   },
@@ -26776,6 +26783,10 @@ export const DICIONARIO: Traducoes = {
     es: "El texto base guardado en la base de datos es diferente del archivo que viene en esta versión (puede haber sido personalizado o ser de otra versión). Si quieres compararlo antes de decidir, sigue la guía docs/runbooks/trocar-texto-de-base-antigo.md.",
   },
   "Outros negócios deste contato": { es: "Otros negocios de este contacto" },
+  "Identificador técnico:": { es: "Identificador técnico:" },
+  "O identificador técnico não muda ao renomear o funil.": {
+    es: "El identificador técnico no cambia al renombrar el embudo.",
+  },
 };
 
 /**

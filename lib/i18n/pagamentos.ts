@@ -55,6 +55,42 @@ export const TEXTOS_PAGAMENTOS = {
     es: "Hay que volver a conectar la cuenta de cobro en Recibir pagos.",
     en: "The receiving account must be connected again in Receive payments.",
   },
+  "A conta conectada não cobra na moeda da empresa. Confira a moeda da empresa ou conecte outra conta em Receber pagamentos.": {
+    es: "La cuenta conectada no cobra en la moneda de la empresa. Revisa la moneda de la empresa o conecta otra cuenta en Recibir pagos.",
+    en: "The connected account doesn't charge in the company's currency. Check the company's currency or connect another account in Receive payments.",
+  },
+  "Diga se esta chave é de teste ou de produção.": {
+    es: "Indica si esta clave es de prueba o de producción.",
+    en: "Say whether this key is for testing or production.",
+  },
+  "O monobank não aceitou este token. Confira se copiou o token inteiro, sem espaços.": {
+    es: "monobank no aceptó este token. Revisa que lo hayas copiado entero, sin espacios.",
+    en: "monobank didn't accept this token. Check that you copied all of it, without spaces.",
+  },
+  "Token do monobank": {
+    es: "Token de monobank",
+    en: "monobank token",
+  },
+  "No painel do monobank, abra o e-commerce, copie o token e cole aqui. Para testar sem dinheiro de verdade, use o token de api.monobank.ua. Ele fica guardado cifrado.": {
+    es: "En el panel de monobank, abre e-commerce, copia el token y pégalo aquí. Para probar sin dinero real, usa el token de api.monobank.ua. Se guarda cifrado.",
+    en: "In the monobank dashboard, open e-commerce, copy the token and paste it here. To test without real money, use the token from api.monobank.ua. It is stored encrypted.",
+  },
+  "O monobank não precisa de cadastro de aviso. Confira de novo.": {
+    es: "monobank no necesita registrar un aviso. Revisa de nuevo.",
+    en: "monobank doesn't need a notification to be registered. Check again.",
+  },
+  "Este token é de teste ou de produção?": {
+    es: "¿Este token es de prueba o de producción?",
+    en: "Is this token for testing or production?",
+  },
+  "De teste: nenhum pagamento é real, e a mensagem avisa o cliente.": {
+    es: "De prueba: ningún pago es real, y el mensaje avisa al cliente.",
+    en: "Testing: no payment is real, and the message tells the customer so.",
+  },
+  "De produção: os clientes pagam de verdade.": {
+    es: "De producción: los clientes pagan de verdad.",
+    en: "Production: customers pay for real.",
+  },
   "Informe um valor válido.": {
     es: "Indica un valor válido.",
     en: "Enter a valid amount.",
@@ -95,6 +131,14 @@ export const TEXTOS_PAGAMENTOS = {
     es: "El medio de pago no respondió. No se creó nada. Inténtalo de nuevo en unos minutos.",
     en: "The payment provider didn't respond. Nothing was created. Try again in a few minutes.",
   },
+  "O meio de pagamento aceita prazo de até {dias} dias. Escolha um dia mais próximo.": {
+    es: "El medio de pago acepta un plazo de hasta {dias} días. Elige un día más próximo.",
+    en: "The payment provider accepts due dates up to {dias} days ahead. Choose an earlier day.",
+  },
+  "O meio de pagamento recusou os dados desta cobrança, e nada foi criado. Se a conta emite cupom fiscal, ele exige a lista de itens, que o sistema ainda não envia. Use uma conta sem cupom fiscal ou cobre pelo painel do banco.": {
+    es: "El medio de pago rechazó los datos de este cobro, y no se creó nada. Si la cuenta emite comprobante fiscal, exige la lista de artículos, que el sistema todavía no envía. Usa una cuenta sin comprobante fiscal o cobra desde el panel del banco.",
+    en: "The payment provider rejected this charge's data, and nothing was created. If the account issues fiscal receipts, it requires the list of items, which the system doesn't send yet. Use an account without fiscal receipts or charge from the bank's dashboard.",
+  },
   "O meio de pagamento recusou a cobrança.": {
     es: "El medio de pago rechazó el cobro.",
     en: "The payment provider rejected the charge.",
@@ -123,17 +167,31 @@ export const TEXTOS_PAGAMENTOS = {
     es: "El medio de pago no permitió cancelar. El cobro sigue vigente.",
     en: "The payment provider didn't allow the cancellation. The charge is still valid.",
   },
+  "O Pagar.me não aceitou esta chave. Confira se copiou a chave secreta inteira (começa com sk_) e se a conta não limita os endereços IP que podem usá-la.": {
+    es: "Pagar.me no aceptó esta clave. Revisa si copiaste la clave secreta completa (empieza con sk_) y si la cuenta no limita las direcciones IP que pueden usarla.",
+    en: "Pagar.me didn't accept this key. Check that you copied the whole secret key (it starts with sk_) and that the account doesn't restrict which IP addresses can use it.",
+  },
+  "Meio de pagamento": { es: "Medio de pago", en: "Payment provider" },
+  "Chave secreta do Pagar.me": { es: "Clave secreta de Pagar.me", en: "Pagar.me secret key" },
+  "No Pagar.me, abra Desenvolvimento › Chaves, copie a chave secreta e cole aqui. Ela fica guardada cifrada.": {
+    es: "En Pagar.me, abre Desenvolvimento › Chaves, copia la clave secreta y pégala aquí. Se guarda cifrada.",
+    en: "In Pagar.me, open Desenvolvimento › Chaves, copy the secret key and paste it here. It is stored encrypted.",
+  },
+  "O Pagar.me só aceita o cadastro do aviso pelo painel. Lá, abra Webhooks, crie um com autenticação por usuário e senha e copie os valores abaixo. Eles só aparecem agora.": {
+    es: "Pagar.me solo acepta registrar el aviso desde su panel. Allí, abre Webhooks, crea uno con autenticación por usuario y contraseña y copia los valores de abajo. Solo aparecen ahora.",
+    en: "Pagar.me only accepts registering the notice in its dashboard. There, open Webhooks, create one with username and password authentication and copy the values below. They are only shown now.",
+  },
   "O Asaas não aceitou esta chave. Confira se copiou a chave de API inteira (começa com $aact_).": {
     es: "Asaas no aceptó esta clave. Revisa si copiaste la clave de API completa (empieza con $aact_).",
     en: "Asaas didn't accept this key. Check that you copied the whole API key (it starts with $aact_).",
   },
-  "Esta chave do Asaas não tem permissão para cobrar. Gere uma chave nova no Asaas, em Integrações › Chaves de API.": {
-    es: "Esta clave de Asaas no tiene permiso para cobrar. Genera una clave nueva en Asaas, en Integrações › Chaves de API.",
-    en: "This Asaas key isn't allowed to charge. Create a new key in Asaas, under Integrações › Chaves de API.",
+  "Esta chave do {meio} não tem permissão para cobrar. Gere uma chave nova no {meio}.": {
+    es: "Esta clave de {meio} no tiene permiso para cobrar. Genera una clave nueva en {meio}.",
+    en: "This {meio} key isn't allowed to charge. Create a new key in {meio}.",
   },
-  "O Asaas não respondeu. Tente de novo em alguns minutos.": {
-    es: "Asaas no respondió. Inténtalo de nuevo en unos minutos.",
-    en: "Asaas didn't respond. Try again in a few minutes.",
+  "O {meio} não respondeu. Tente de novo em alguns minutos.": {
+    es: "{meio} no respondió. Inténtalo de nuevo en unos minutos.",
+    en: "{meio} didn't respond. Try again in a few minutes.",
   },
   "Informe o meio de pagamento e a chave de API.": {
     es: "Indica el medio de pago y la clave de API.",
@@ -279,13 +337,13 @@ export const TEXTOS_PAGAMENTOS = {
     es: "Registrado. Todavía no se recibió ningún aviso.",
     en: "Registered. No notice received yet.",
   },
-  "Falta cadastrar o aviso no painel do Asaas. Se você já cadastrou, espere o primeiro pagamento: conferir de novo gera valores novos, e os antigos param de valer.": {
-    es: "Falta registrar el aviso en el panel de Asaas. Si ya lo registraste, espera el primer pago: verificar de nuevo genera valores nuevos, y los anteriores dejan de valer.",
-    en: "The notice still has to be registered in the Asaas dashboard. If you already did it, wait for the first payment: checking again creates new values, and the old ones stop working.",
+  "Falta cadastrar o aviso no painel do {meio}. Se você já cadastrou, espere o primeiro pagamento: conferir de novo gera valores novos, e os antigos param de valer.": {
+    es: "Falta registrar el aviso en el panel de {meio}. Si ya lo registraste, espera el primer pago: verificar de nuevo genera valores nuevos, y los anteriores dejan de valer.",
+    en: "The notice still has to be registered in the {meio} dashboard. If you already did it, wait for the first payment: checking again creates new values, and the old ones stop working.",
   },
-  "O Asaas ainda não está avisando este sistema. Enquanto isso, os pagamentos aparecem com atraso.": {
-    es: "Asaas todavía no está avisando a este sistema. Mientras tanto, los pagos aparecen con retraso.",
-    en: "Asaas isn't notifying this system yet. Until then, payments show up with a delay.",
+  "O {meio} ainda não está avisando este sistema. Enquanto isso, os pagamentos aparecem com atraso.": {
+    es: "{meio} todavía no está avisando a este sistema. Mientras tanto, los pagos aparecen con retraso.",
+    en: "{meio} isn't notifying this system yet. Until then, payments show up with a delay.",
   },
   "Conta de teste: nenhum pagamento é real. Para cobrar de verdade, cole a chave da sua conta de produção.": {
     es: "Cuenta de prueba: ningún pago es real. Para cobrar de verdad, pega la clave de tu cuenta de producción.",
@@ -327,9 +385,9 @@ export const TEXTOS_PAGAMENTOS = {
     es: "Cambiar la clave o la cuenta",
     en: "Replace the key or the account",
   },
-  "Conectar o Asaas": {
-    es: "Conectar Asaas",
-    en: "Connect Asaas",
+  "Conectar o {meio}": {
+    es: "Conectar {meio}",
+    en: "Connect {meio}",
   },
   "Em uso: {conta}, chave terminada em {final}.": {
     es: "En uso: {conta}, clave terminada en {final}.",
@@ -339,9 +397,9 @@ export const TEXTOS_PAGAMENTOS = {
     es: "En Asaas, abre Integrações › Chaves de API, crea una clave y pégala aquí. Se guarda cifrada.",
     en: "In Asaas, open Integrações › Chaves de API, create a key and paste it here. It is stored encrypted.",
   },
-  "Abrir o Asaas": {
-    es: "Abrir Asaas",
-    en: "Open Asaas",
+  "Abrir o {meio}": {
+    es: "Abrir {meio}",
+    en: "Open {meio}",
   },
   "Desconectar a conta": {
     es: "Desconectar la cuenta",
@@ -371,9 +429,9 @@ export const TEXTOS_PAGAMENTOS = {
     es: "Eventos",
     en: "Events",
   },
-  "Falta um passo no Asaas": {
-    es: "Falta un paso en Asaas",
-    en: "One step left in Asaas",
+  "Falta um passo no {meio}": {
+    es: "Falta un paso en {meio}",
+    en: "One step left in {meio}",
   },
   "O Asaas não deixou cadastrar o aviso sozinho. Lá, abra Integrações › Webhooks, crie um aviso e copie os três valores abaixo. Eles só aparecem agora.": {
     es: "Asaas no permitió registrar el aviso automáticamente. Allí, abre Integrações › Webhooks, crea un aviso y copia los tres valores de abajo. Solo aparecen ahora.",
@@ -609,13 +667,13 @@ export const TEXTOS_PAGAMENTOS = {
     es: "El medio de pago informó una situación que el CRM no conoce. No se cambió nada aquí.",
     en: "The payment provider reported a status the CRM doesn't know. Nothing was changed here.",
   },
-  "Uma cobrança não foi criada": {
-    es: "Un cobro no se creó",
-    en: "A charge was not created",
+  "Uma cobrança não foi confirmada": {
+    es: "Un cobro no se confirmó",
+    en: "A charge was not confirmed",
   },
-  "O meio de pagamento não respondeu, e a cobrança não existe lá. Nada foi enviado ao cliente. Antes de criar de novo, veja na conversa se já saiu outra.": {
-    es: "El medio de pago no respondió, y el cobro no existe allí. No se envió nada al cliente. Antes de crearlo de nuevo, mira en la conversación si ya salió otro.",
-    en: "The payment provider didn't respond, and the charge doesn't exist there. Nothing was sent to the customer. Before creating it again, check the conversation for another charge.",
+  "O meio de pagamento não respondeu, e não foi possível confirmar se a cobrança existe lá. Nada foi enviado ao cliente. Antes de criar de novo, veja na conversa se já saiu outra.": {
+    es: "El medio de pago no respondió, y no fue posible confirmar si el cobro existe allí. No se envió nada al cliente. Antes de crearlo de nuevo, mira en la conversación si ya salió otro.",
+    en: "The payment provider didn't respond, and we couldn't confirm whether the charge exists there. Nothing was sent to the customer. Before creating it again, check the conversation for another charge.",
   },
   "Uma cobrança ficou pronta e não foi enviada": {
     es: "Un cobro quedó listo y no se envió",

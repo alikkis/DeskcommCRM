@@ -6,8 +6,8 @@ import { baseDeLoopback } from "@/lib/asaas/transporte";
 import { env } from "@/lib/env";
 import { urlPublicaUsavel } from "@/lib/escalacao/url-publica";
 
-import type { ContextoDoRecebimento } from "./adaptadores/porta";
-import { PARAMETRO_DO_LOCALIZADOR_NA_URL } from "./assinatura";
+import type { ContextoDoRecebimento, Modo } from "./adaptadores/porta";
+import { PARAMETRO_DO_LOCALIZADOR_NA_URL, PARAMETRO_DO_TOKEN_NA_URL } from "./assinatura";
 
 const baseDoApp = () => (env.NEXT_PUBLIC_APP_URL ?? "").trim().replace(/\/+$/, "");
 
@@ -17,10 +17,10 @@ function baseDeTeste(): string | undefined {
   return base !== "" && baseDeLoopback(base) && baseDeLoopback(baseDoApp()) ? base : undefined;
 }
 
-export function contextoDoRecebimento(chave: string): ContextoDoRecebimento {
+export function contextoDoRecebimento(chave: string, modo?: Modo): ContextoDoRecebimento {
   const base = baseDoApp();
   const baseUrl = baseDeTeste();
-  return { chave, marca: URL.canParse(base) ? new URL(base).host : "crm", ...(baseUrl ? { baseUrl } : {}) };
+  return { chave, ...(modo ? { modo } : {}), marca: URL.canParse(base) ? new URL(base).host : "crm", ...(baseUrl ? { baseUrl } : {}) };
 }
 
 /** `null` = sem endereço https que o gateway alcance; a conferência periódica segue valendo. */
@@ -30,4 +30,10 @@ export function urlDoAvisoDaConta(provedor: string, localizador: string): string
   const publica = new URL(base).protocol === "https:" && urlPublicaUsavel(base);
   if (!publica && baseDeTeste() === undefined) return null;
   return `${base}/api/v1/webhooks/pagamento/${provedor}?${PARAMETRO_DO_LOCALIZADOR_NA_URL}=${encodeURIComponent(localizador)}`;
+}
+
+/** O endereço que vai em cada cobrança, com o segredo da conta. Quem o tiver só consegue mandar reler. Nunca vai para log. */
+export function urlDoAvisoDaCobranca(provedor: string, localizador: string, segredo: string): string | null {
+  const url = urlDoAvisoDaConta(provedor, localizador);
+  return url && `${url}&${PARAMETRO_DO_TOKEN_NA_URL}=${encodeURIComponent(segredo)}`;
 }

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { tabelasEmMemoria } from "@/tests/helpers/tabelas-em-memoria";
 
@@ -476,5 +476,55 @@ describe("pela chave Pix da empresa", () => {
     expect(await pedir(itens())).toMatchObject({ situacao: "a_caminho" });
     expect(la.size).toBe(0);
     expect(h.avisos.map((a) => a.titulo)).toEqual(["A IA cobrou {valor} pela chave Pix da empresa"]);
+  });
+});
+
+describe("conta que cobra em hryvnia", () => {
+  const catalogo = () => banco.tabelas.catalog_products as Record<string, unknown>[];
+  const instrumentos = CONTA.adaptador.instrumentos as Record<string, unknown>;
+  beforeEach(() => {
+    CONTA.linha.provider = "monobank";
+    Object.assign(banco.tabelas.organizations![0]!, { currency: "UAH" });
+    Object.assign(CONTA.adaptador, { instrumentoPadrao: "fatura" });
+    instrumentos.fatura = { ...instrumento, moedas: ["UAH"], faltaDoPagador: async () => null };
+    catalogo().push({ organization_id: ORG, codigo: "UA", nome: "Консультація", preco_cents: 20_000, moeda: "UAH", ativo: true });
+  });
+  afterEach(() => {
+    CONTA.linha.provider = "asaas";
+    Object.assign(CONTA.adaptador, { instrumentoPadrao: undefined });
+    delete instrumentos.fatura;
+  });
+
+  it("cobra o item em hryvnia sem pedir documento nem falar de Pix, e recusa o que está em reais", async () => {
+    const r = await pedir(itens("UA"), { documento: null });
+    expect(r).toMatchObject({ situacao: "a_caminho", valor_cents: 20_000 });
+    expect(r.mensagem).not.toContain("Pix");
+    expect(linhas()[0]).toMatchObject({ moeda: "UAH", instrumento: "fatura", provedor: "monobank" });
+    novaMensagem("msg-2");
+    expect(await pedir(itens("CONS"))).toMatchObject({ motivo: "item_sem_preco" });
+  });
+
+  it("a conta não cobra na moeda da empresa: recusa antes de reservar", async () => {
+    instrumentos.fatura = { ...instrumento, moedas: ["BRL"] };
+    expect(await pedir(itens("UA"))).toMatchObject({ motivo: "moeda_nao_aceita" });
+    expect(linhas()).toHaveLength(0);
+  });
+
+  it("o prazo da empresa cede ao limite da conta", async () => {
+    (banco.tabelas.organizations![0]!.settings as { pagamentos: Record<string, unknown> }).pagamentos.prazo_dias = 30;
+    await pedir(itens("UA"));
+    expect(linhas()[0]).toMatchObject({ vence_em: new Date(Date.now() + 29 * 86_400_000).toISOString().slice(0, 10) });
+  });
+
+  it("o valor combinado vira sugestão em hryvnia", async () => {
+    await pedir(combinado);
+    expect(linhas()[0]).toMatchObject({ status: "sugerida", moeda: "UAH" });
+  });
+
+  it("banco fora: não cai na chave Pix, que cobraria hryvnia como real", async () => {
+    (banco.tabelas.organizations![0]!.settings as { pagamentos: Record<string, unknown> }).pagamentos.pix = { chave: "123e4567-e12b-12d1-a456-426655440000", nome: "Clinica", cidade: "Recife" };
+    instrumentos.fatura = { ...instrumento, moedas: ["UAH"], faltaDoPagador: async () => { throw new ErroDoProvedor(503, "fora", true); } };
+    expect(await pedir(itens("UA"))).toMatchObject({ motivo: "gateway_fora" });
+    expect(linhas()).toHaveLength(0);
   });
 });
