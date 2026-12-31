@@ -7542,7 +7542,7 @@
   "Investimento": "Витрати",
   "Investimento e resultados informados pelo Google para a conta conectada.": "Витрати та результати, які повідомляє Google для підключеного акаунта.",
   "Investimento e resultados informados pelo Google para a conta selecionada.": "Витрати та результати за даними Google для вибраного запису.",
-  "Investimento total": "Загальна інвестиція",
+  "Investimento total": "Загальна вартість",
   "Invoc. AI": "Викл. ШІ",
   "Invocações IA (30d)": "Виклики ШІ (30 дн)",
   "Inválida": "Недійсний",
@@ -18977,5 +18977,13 @@
   "Marque as que o cliente paga ao receber. O pedido só conta como pago quando a loja o conclui.": "Позначте ті, за якими клієнт платить при отриманні. Замовлення вважається оплаченим лише тоді, коли магазин його завершить.",
   "desativada na loja": "вимкнено в магазині",
   "Responsável pelos clientes novos": "Відповідальний за нових клієнтів",
-  "Só vale para contato criado por um pedido. Quem já está no CRM não muda de responsável.": "Діє лише для контактів, створених із замовлення. Для тих, хто вже є в CRM, відповідальний не змінюється."
+  "Só vale para contato criado por um pedido. Quem já está no CRM não muda de responsável.": "Діє лише для контактів, створених із замовлення. Для тих, хто вже є в CRM, відповідальний не змінюється.",
+  "Proposta {numero}": "Пропозиція № {numero}",
+  "Para: {nome}": "Клієнт: {nome}",
+  "Válida até {data}": "Дійсна до {data}",
+  "Proposta comercial": "Комерційна пропозиція",
+  "Prévia — sem número": "Попередній перегляд — без номера",
+  "[a definir]": "[буде визначено]",
+  "Sem IVA": "Без ПДВ",
+  "Total de itens: {n}, no valor de {valor} UAH.": "Всього найменувань {n}, на суму {valor} грн."
 }

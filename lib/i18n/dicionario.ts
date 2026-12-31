@@ -22296,6 +22296,15 @@ export const DICIONARIO: Traducoes = {
   "Não foi possível gerar o PDF desta conversa.": { es: "No se pudo generar el PDF de esta conversación." },
   "{quem} em {quando}": { es: "{quem} el {quando}" },
   "página {atual} de {total}": { es: "página {atual} de {total}" },
+  // O PDF da proposta, no idioma da organização.
+  "Proposta {numero}": { es: "Propuesta {numero}" },
+  "Para: {nome}": { es: "Para: {nome}" },
+  "Válida até {data}": { es: "Válida hasta el {data}" },
+  "Proposta comercial": { es: "Propuesta comercial" },
+  "Prévia — sem número": { es: "Vista previa — sin número" },
+  "[a definir]": { es: "[por definir]" },
+  "Sem IVA": { es: "Sin IVA" },
+  "Total de itens: {n}, no valor de {valor} UAH.": { es: "Total de ítems: {n}, por un valor de {valor} UAH." },
   "Muitas exportações seguidas. Tente em um minuto.": { es: "Demasiadas exportaciones seguidas. Inténtelo en un minuto." },
   "Erro ao ler o contato.": { es: "Error al leer el contacto." },
   // ─── RELATÓRIOS: A ABA "POR ETIQUETA" (#1891) ───

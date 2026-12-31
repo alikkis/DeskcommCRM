@@ -1,4 +1,7 @@
 // lib/propostas/documento/variaveis.ts
+
+/** O que o documento escreve no lugar de um campo sem valor. */
+export const A_DEFINIR = "[a definir]";
 const PADRAO_VARIAVEL = /\{\{([a-zA-Z0-9_.]+)\}\}/g;
 
 export function extrairVariaveis(texto: string): string[] {
@@ -45,7 +48,7 @@ export function substituirVariaveis(
     const valor = resolverCaminho(dados, caminho);
     if (ehValorAusente(valor)) {
       faltantes.push(caminho);
-      return "[a definir]";
+      return A_DEFINIR;
     }
     return formatarValor(valor);
   });

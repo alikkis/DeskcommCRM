@@ -9,9 +9,10 @@ import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 import { traduzir } from "@/lib/i18n/dicionario";
-import { MODELOS_BASE } from "@/lib/propostas/modelos/catalogo-base";
+import { idiomaDoAviso } from "@/lib/i18n/idioma-do-aviso";
 import { listarModelosDaOrganizacao } from "@/lib/propostas/modelos/catalogo-da-organizacao";
 import { proximaVersao, secaoSchema, secoesParaGravar } from "@/lib/propostas/modelos/gravacao";
+import { modeloDaPlataforma, rotuloDoModelo, textoDoCatalogo } from "@/lib/propostas/modelos/no-idioma";
 import { ROTULO_DO_MODELO } from "@/lib/propostas/modelos/rotulos";
 import { slugDaEmpresa, validarModelo } from "@/lib/propostas/modelos/validar-modelo";
 import { sePropostasDesligadas } from "@/lib/propostas/porta";
@@ -119,7 +120,9 @@ export async function POST(req: NextRequest): Promise<Response> {
   let linha: Record<string, unknown>;
   if (parsed.data.acao === "personalizar") {
     const slug = parsed.data.base_slug;
-    if (!Object.hasOwn(MODELOS_BASE, slug)) return fail("not_found", t("Modelo da plataforma não encontrado."), 404, { requestId });
+    const idiomaDaOrg = await idiomaDoAviso(admin, orgId);
+    const base = modeloDaPlataforma(slug, idiomaDaOrg);
+    if (!base) return fail("not_found", t("Modelo da plataforma não encontrado."), 404, { requestId });
     const { data: ativa } = await admin
       .from("proposal_templates")
       .select("id")
@@ -128,14 +131,13 @@ export async function POST(req: NextRequest): Promise<Response> {
       .eq("is_active", true)
       .maybeSingle();
     if (ativa) return fail("state_conflict", t("Este modelo já foi personalizado."), 409, { requestId });
-    const base = MODELOS_BASE[slug]!;
     linha = {
       organization_id: orgId,
       slug,
       version: await proximaVersao(admin, orgId, slug),
       base_slug: slug,
       base_version: base.version,
-      nome: ROTULO_DO_MODELO[slug] ?? null,
+      nome: rotuloDoModelo(slug, idiomaDaOrg) ?? null,
       descricao: null,
       sections: secoesParaGravar(base.sections),
       section_order: base.sectionOrder,
@@ -143,7 +145,14 @@ export async function POST(req: NextRequest): Promise<Response> {
     };
   } else if (parsed.data.acao === "novo") {
     const nome = parsed.data.nome.trim();
-    const sections = parsed.data.sections ?? [SECAO_INICIAL];
+    const idiomaDaOrg = await idiomaDoAviso(admin, orgId);
+    const sections = parsed.data.sections ?? [
+      {
+        ...SECAO_INICIAL,
+        title: textoDoCatalogo(SECAO_INICIAL.title, idiomaDaOrg),
+        body: textoDoCatalogo(SECAO_INICIAL.body, idiomaDaOrg),
+      },
+    ];
     const sectionOrder = parsed.data.section_order ?? sections.map((s) => s.id);
     const erros = validarModelo({
       nome,

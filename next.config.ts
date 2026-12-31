@@ -113,6 +113,9 @@ const nextConfig: NextConfig = {
       // em `MODULE_NOT_FOUND …/pdfkit/js/standard-fonts/Helvetica.cjs`. A
       // linha deixa os dois builds iguais (192 KB, já presentes no Turbopack).
       "./node_modules/.pnpm/pdfkit@*/node_modules/pdfkit/js/standard-fonts/**",
+      // A fonte dos PDFs é aberta por caminho em runtime (`lib/pdf/fonte.ts`),
+      // e o tracer só segue `import`.
+      "./lib/pdf/fontes/*.woff",
     ],
   },
   reactStrictMode: true,

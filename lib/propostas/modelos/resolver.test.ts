@@ -44,4 +44,22 @@ describe("resolverModelo — cópia da organização vence; sem cópia, cai no c
       expect(modelo).toBeNull();
     },
   );
+
+  it("sem cópia, organização em ucraniano recebe o catálogo em ucraniano; o idioma do documento vence", async () => {
+    const db = { from: (t: string) => ({ select: () => ({ eq: () => (t === "organizations"
+      ? { maybeSingle: async () => ({ data: { locale: "uk" } }) }
+      : { eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }) }) }) }) } as never;
+    const titulo = async (idioma?: "pt-BR" | "uk") =>
+      (await resolverModelo(db, "org-1", "ecommerce", idioma))!.sections.find((s) => s.id === "investment")!.title;
+    expect(await titulo()).toBe("Умови оплати");
+    expect(await titulo("pt-BR")).toBe("Investimento");
+  });
+
+  it("a cópia da organização sai como ela escreveu, em qualquer idioma", async () => {
+    const db = dbFalso({
+      slug: "ecommerce", version: 2, section_order: ["s1"],
+      sections: [{ id: "s1", title: "Investimento", title_es: null, body: "...", body_es: null, required: true, conditional: false }],
+    });
+    expect((await resolverModelo(db, "org-1", "ecommerce", "uk"))!.sections[0]!.title).toBe("Investimento");
+  });
 });

@@ -11837,5 +11837,13 @@
   "A IA parou no custo máximo depois de responder": "AI yanıt verdikten sonra azami maliyette durdu",
   "O cliente recebeu a resposta, mas o atendimento chegou ao custo máximo definido no agente e a IA parou ali. A conversa continua com ela. Se isso se repetir, ajuste o limite em Freios de segurança, na tela do agente.": "Müşteri yanıtı aldı, ancak görüşme temsilcide tanımlı azami maliyete ulaştı ve AI orada durdu. Görüşme AI'da kalıyor. Bu tekrarlanırsa sınırı temsilci ekranındaki Güvenlik sınırları bölümünden ayarlayın.",
   "{hora}h": "{hora}:00",
-  "Guardrails": "Guardrails"
+  "Guardrails": "Guardrails",
+  "Proposta {numero}": "Teklif {numero}",
+  "Para: {nome}": "Müşteri: {nome}",
+  "Válida até {data}": "Son geçerlilik tarihi: {data}",
+  "Proposta comercial": "Ticari teklif",
+  "Prévia — sem número": "Önizleme — numarasız",
+  "[a definir]": "[belirlenecek]",
+  "Sem IVA": "KDV'siz",
+  "Total de itens: {n}, no valor de {valor} UAH.": "Toplam kalem: {n}, tutar {valor} UAH."
 }

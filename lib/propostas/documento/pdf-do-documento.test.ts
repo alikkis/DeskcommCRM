@@ -147,7 +147,85 @@ describe("renderDocumentoPdf", () => {
   it("negrito e itálico chegam à fonte do PDF", async () => {
     const fontes = async (condicoes: string) =>
       Buffer.from(await renderDocumentoPdf({ ...BASE, condicoes })).toString("latin1");
-    expect(await fontes("Pague ***hoje***")).toContain("Helvetica-BoldOblique");
-    expect(await fontes("Pague hoje")).not.toContain("Helvetica-BoldOblique");
+    expect(await fontes("Pague ***hoje***")).toContain("DocumentoSans-BoldItalic");
+    expect(await fontes("Pague hoje")).not.toContain("DocumentoSans-BoldItalic");
+  });
+
+  it("em português, moeda e rótulos continuam os de sempre", async () => {
+    const texto = await extractPdfText(await renderDocumentoPdf(BASE));
+    expect(texto).toContain("Proposta 0012/2026");
+    expect(texto).toContain("Para: Maria");
+    expect(texto).toContain("Válida até 16/10/2026");
+    expect(texto).toContain("Acme — página 1 de 1");
+    expect(texto).not.toMatch(/Sem IVA|ПДВ|грн/);
+  });
+
+  it("os rótulos seguem o idioma do documento", async () => {
+    const texto = await extractPdfText(await renderDocumentoPdf({ ...BASE, idioma: "en" }));
+    expect(texto).toContain("Valid until");
+    expect(texto).not.toMatch(/Válida até|página/);
+  });
+});
+
+describe("documento em hryvnia", () => {
+  const UCRANIANO: DocumentoPdfInput = {
+    ...BASE,
+    idioma: "uk",
+    titulo: "Сайт для кав'ярні «Їжачок»",
+    destinatario: { nome: "ТОВ «Ґанок»" },
+    secoes: [{ id: "investment", title: "Вартість", body: "Оплата **після здачі**", faltantes: [] }],
+    itens: [
+      { descricao: "Дизайн і верстка", quantidade: 1, precoUnitarioCents: 6_000_000, descontoCents: 0 },
+      { descricao: "Підтримка", quantidade: 1, precoUnitarioCents: 145_000, descontoCents: 0 },
+    ],
+    totalCents: 6_145_000,
+    moeda: "UAH",
+    condicoes: null,
+  };
+  const ler = async (d: DocumentoPdfInput) =>
+    (await extractPdfText(await renderDocumentoPdf(d))).replace(/[\u00a0\u202f]/g, " ");
+
+  it("o cirílico volta legível de dentro do PDF, em regular e em negrito", async () => {
+    const texto = await ler(UCRANIANO);
+    expect(texto).toContain("Сайт для кав'ярні «Їжачок»");
+    expect(texto).toContain("ТОВ «Ґанок»");
+    expect(texto).toContain("після здачі");
+  });
+
+  it("nenhum rótulo sobra em português", async () => {
+    const texto = await ler(UCRANIANO);
+    expect(texto).toContain("Пропозиція № 0012/2026");
+    expect(texto).toContain("Дійсна до 16.10.2026");
+    expect(texto).toContain("сторінка 1 з 1");
+    expect(texto).not.toMatch(/Proposta|Para:|Total|Válida|página/);
+  });
+
+  it("valores sem moeda, 'Без ПДВ' sob o total, contagem e valor por extenso, nesta ordem", async () => {
+    const texto = await ler(UCRANIANO);
+    const ordem = [
+      "60 000,00",
+      "1 450,00",
+      "Разом: 61 450,00",
+      "Без ПДВ",
+      "Всього найменувань 2, на суму 61 450,00 грн.",
+      "Шістдесят одна тисяча чотириста п'ятдесят гривень 00 копійок",
+    ].map((trecho) => texto.indexOf(trecho));
+    expect(ordem.every((i) => i >= 0)).toBe(true);
+    expect([...ordem].sort((a, b) => a - b)).toEqual(ordem);
+    expect(texto).not.toMatch(/₴|UAH/);
+  });
+
+  it("com preço a definir não inventa valor por extenso", async () => {
+    const texto = await ler({
+      ...UCRANIANO,
+      itens: [{ descricao: "Дизайн", quantidade: 1, precoUnitarioCents: null, descontoCents: 0 }],
+      totalCents: 0,
+    });
+    expect(texto).toMatch(/Разом:\s*\[буде визначено\]/);
+    expect(texto).not.toMatch(/гривень|Всього найменувань/);
+  });
+
+  it("modelo que oculta a tabela de itens oculta também o fecho", async () => {
+    expect(await ler({ ...UCRANIANO, mostrarItens: false })).not.toMatch(/ПДВ|гривень|Всього/);
   });
 });

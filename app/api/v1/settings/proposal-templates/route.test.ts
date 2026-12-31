@@ -40,6 +40,8 @@ interface MundoOpts {
   /** settings devolvidos à leitura de organizations (merge de modelos_ocultos) */
   settings?: unknown;
   settingsReadError?: boolean;
+  /** idioma da organização */
+  locale?: string;
 }
 
 function montarMundo(opts: MundoOpts = {}) {
@@ -68,6 +70,7 @@ function montarMundo(opts: MundoOpts = {}) {
   cadeia.maybeSingle = async () => {
     if (tabela === "organizations") {
       if (opts.settingsReadError) return { data: null, error: { message: "timeout" } };
+      if (opts.locale) return { data: { locale: opts.locale, settings: {} }, error: null };
       return { data: opts.settings === undefined ? null : { settings: opts.settings }, error: null };
     }
     if (cadeia.ordenou) {
@@ -107,6 +110,12 @@ describe("GET /api/v1/settings/proposal-templates", () => {
     expect(res.status).toBe(200);
     expect(((await corpo(res)).data as unknown[])).toHaveLength(8);
   });
+
+  it("organização em ucraniano vê os nomes dos modelos em ucraniano", async () => {
+    montarMundo({ papel: "viewer", locale: "uk" });
+    const lista = (await corpo(await GET(new Request("http://x") as never))).data as Array<{ slug: string; nome: string }>;
+    expect(lista.find((m) => m.slug === "ecommerce")?.nome).toBe("Інтернет-магазин");
+  });
 });
 
 describe("POST /api/v1/settings/proposal-templates", () => {
@@ -142,6 +151,19 @@ describe("POST /api/v1/settings/proposal-templates", () => {
     const res = await POST(post({ acao: "personalizar", base_slug: "ecommerce" }) as never);
     expect(res.status).toBe(200);
     expect(mundo.capturado()).toMatchObject({ slug: "ecommerce", version: 3 });
+  });
+
+  it("em organização ucraniana, a cópia para editar e o modelo novo nascem em ucraniano", async () => {
+    type Gravado = { nome: string; sections: Array<{ id: string; title: string; body: string }> };
+    const copia = montarMundo({ locale: "uk" });
+    await POST(post({ acao: "personalizar", base_slug: "ecommerce" }) as never);
+    const gravada = copia.capturado() as unknown as Gravado;
+    expect(gravada.nome).toBe("Інтернет-магазин");
+    expect(gravada.sections.find((s) => s.id === "investment")?.title).toBe("Умови оплати");
+
+    const novo = montarMundo({ locale: "uk" });
+    await POST(post({ acao: "novo", nome: "Оренда" }) as never);
+    expect((novo.capturado() as unknown as Gravado).sections[0]?.title).toBe("Короткий опис пропозиції");
   });
 
   it("novo com nome → insert com slug da empresa, base nula e a seção inicial", async () => {

@@ -16805,5 +16805,13 @@
   "Só vale para contato criado por um pedido. Quem já está no CRM não muda de responsável.": "Only applies to contacts created by an order. Anyone already in the CRM keeps their owner.",
   "Confirme o segundo fator para salvar a conexão.": "Confirm the second factor to save the connection.",
   "Não foi possível salvar a conexão.": "The connection could not be saved.",
-  "Segredo do webhook": "Webhook secret"
+  "Segredo do webhook": "Webhook secret",
+  "Proposta {numero}": "Proposal {numero}",
+  "Para: {nome}": "To: {nome}",
+  "Válida até {data}": "Valid until {data}",
+  "Proposta comercial": "Business proposal",
+  "Prévia — sem número": "Preview — no number",
+  "[a definir]": "[to be defined]",
+  "Sem IVA": "VAT not applied",
+  "Total de itens: {n}, no valor de {valor} UAH.": "Total items: {n}, amounting to UAH {valor}."
 }

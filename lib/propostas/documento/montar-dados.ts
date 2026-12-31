@@ -3,6 +3,7 @@ import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { formatCents } from "@/lib/money";
 import { FUSO_PADRAO } from "@/lib/tempo/fusos";
 import { dataIsoNoFuso } from "../data-no-fuso";
+import { valorEmHryvnia } from "../hryvnia";
 
 export interface DadosDaPropostaParaDocumento {
   briefing_json: unknown;
@@ -87,7 +88,12 @@ export function montarDadosDoDocumento(
       company_or_name: company ?? nomeApresentavel ?? nomeDoBriefing ?? null,
     },
     investment: {
-      total_formatted: proposta.pricing_status === "missing" ? null : formatCents(proposta.total_cents, proposta.moeda),
+      total_formatted:
+        proposta.pricing_status === "missing"
+          ? null
+          : proposta.moeda === "UAH"
+            ? `${valorEmHryvnia(proposta.total_cents)} грн`
+            : formatCents(proposta.total_cents, proposta.moeda),
     },
     schedule: { estimated_days: proposta.prazo_dias_uteis },
     commercial_terms: {

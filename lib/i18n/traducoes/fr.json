@@ -18203,5 +18203,13 @@
   "Marque as que o cliente paga ao receber. O pedido só conta como pago quando a loja o conclui.": "Cochez ceux que le client paie à la réception. La commande ne compte comme payée que lorsque la boutique la termine.",
   "desativada na loja": "désactivé dans la boutique",
   "Responsável pelos clientes novos": "Responsable des nouveaux clients",
-  "Só vale para contato criado por um pedido. Quem já está no CRM não muda de responsável.": "Ne vaut que pour les contacts créés par une commande. Ceux déjà dans le CRM gardent leur responsable."
+  "Só vale para contato criado por um pedido. Quem já está no CRM não muda de responsável.": "Ne vaut que pour les contacts créés par une commande. Ceux déjà dans le CRM gardent leur responsable.",
+  "Proposta {numero}": "Proposition {numero}",
+  "Para: {nome}": "Pour : {nome}",
+  "Válida até {data}": "Valable jusqu'au {data}",
+  "Proposta comercial": "Proposition commerciale",
+  "Prévia — sem número": "Aperçu — sans numéro",
+  "[a definir]": "[à définir]",
+  "Sem IVA": "Hors TVA",
+  "Total de itens: {n}, no valor de {valor} UAH.": "Nombre d'articles : {n}, pour un montant de {valor} UAH."
 }

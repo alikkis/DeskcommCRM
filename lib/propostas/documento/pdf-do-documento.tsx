@@ -2,13 +2,21 @@
 import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import React from "react";
 
+import { tagDeIdioma, diaMesAno } from "@/lib/i18n/datas";
+import { traduzir } from "@/lib/i18n/dicionario";
+import { preencher } from "@/lib/i18n/idioma-do-aviso";
+import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
+import { FONTE_DO_PDF } from "@/lib/pdf/fonte";
+
+import { hryvniaPorExtenso, valorEmHryvnia } from "../hryvnia";
 import { formatarMoeda } from "../moeda";
 import { calcularSubtotal } from "../total";
 import { linhasDoTexto } from "./markdown-simples";
 import type { SecaoRenderizada } from "./renderer";
+import { A_DEFINIR } from "./variaveis";
 
 const styles = StyleSheet.create({
-  page: { padding: 32, paddingBottom: 48, fontSize: 10 },
+  page: { fontFamily: FONTE_DO_PDF, padding: 32, paddingBottom: 48, fontSize: 10 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 },
   logo: { width: 96, height: 40, objectFit: "contain" },
   titulo: { fontSize: 16, fontWeight: 700 },
@@ -21,6 +29,8 @@ const styles = StyleSheet.create({
   itemImagem: { width: 32, height: 32, objectFit: "cover", marginRight: 8 },
   itemTexto: { flexDirection: "row", alignItems: "center" },
   total: { marginTop: 8, fontSize: 12, fontWeight: 700, textAlign: "right" },
+  fecho: { marginTop: 8 },
+  porExtenso: { fontWeight: 700, marginTop: 2 },
   footer: { position: "absolute", bottom: 24, left: 32, right: 32, fontSize: 8, color: "#666" },
 });
 
@@ -46,6 +56,8 @@ export interface DocumentoPdfInput {
   moeda: string;
   validUntil: string | null;
   condicoes: string | null;
+  /** O idioma de quem RECEBE o documento; ausente = português. */
+  idioma?: Idioma;
   /** SÓ a organização (D6 da spec-mãe) — quem monta é `marcaDaOrganizacaoParaPdf`. */
   marca: { app_name: string | null; accent_hex: string | null; logoUrl: string | null };
   /**
@@ -61,8 +73,10 @@ export type BlocoDoPdf = { tipo: "secao"; secao: SecaoRenderizada } | { tipo: "i
 
 const ID_DA_SECAO_DE_INVESTIMENTO = "investment";
 
-/** O mesmo texto que `substituirVariaveis` põe no lugar de um campo ausente. */
-const PRECO_A_DEFINIR = "[a definir]";
+/** Em hryvnia a tabela traz só o número; a moeda vem escrita no fecho. */
+function valorDoDocumento(cents: number, moeda: string): string {
+  return moeda === "UAH" ? valorEmHryvnia(cents) : formatarMoeda(cents, moeda);
+}
 
 /** A ordem de leitura da §6.2 da spec de 21/09: a tabela de itens mora dentro do investimento. */
 export function blocosDoDocumento(secoes: SecaoRenderizada[]): BlocoDoPdf[] {
@@ -110,9 +124,40 @@ function TextoDoDocumento({ texto }: { texto: string }): React.ReactElement {
   );
 }
 
+/** O fecho que o documento ucraniano leva sob o total: imposto, contagem e valor por extenso. */
+function FechoEmHryvnia({
+  d,
+  semPreco,
+  t,
+}: {
+  d: DocumentoPdfInput;
+  semPreco: boolean;
+  t: (texto: string) => string;
+}): React.ReactElement {
+  return (
+    <View>
+      <Text style={{ marginTop: 2, textAlign: "right" }}>{t("Sem IVA")}</Text>
+      {semPreco ? null : (
+        <View style={styles.fecho}>
+          <Text>
+            {preencher(t("Total de itens: {n}, no valor de {valor} UAH."), {
+              n: d.itens.length,
+              valor: valorEmHryvnia(d.totalCents),
+            })}
+          </Text>
+          <Text style={styles.porExtenso}>{hryvniaPorExtenso(d.totalCents)}</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
 function Itens({ d, accent }: { d: DocumentoPdfInput; accent: string | undefined }): React.ReactElement | null {
   // Sem itens não há total a mostrar: "Total: R$ 0,00" se lê como preço.
   if (d.mostrarItens === false || d.itens.length === 0) return null;
+  const t = (texto: string) => traduzir(texto, d.idioma ?? IDIOMA_PADRAO);
+  // Com um item sem preço, `totalCents` soma só os outros: imprimi-lo seria um total falso.
+  const semPreco = d.itens.some((it) => it.precoUnitarioCents === null);
   return (
     <View style={{ marginTop: 8 }}>
       {d.itens.map((it, i) => (
@@ -125,21 +170,23 @@ function Itens({ d, accent }: { d: DocumentoPdfInput; accent: string | undefined
           </View>
           <Text>
             {it.precoUnitarioCents === null
-              ? PRECO_A_DEFINIR
-              : formatarMoeda(calcularSubtotal(it.quantidade, it.precoUnitarioCents, it.descontoCents), d.moeda)}
+              ? t(A_DEFINIR)
+              : valorDoDocumento(calcularSubtotal(it.quantidade, it.precoUnitarioCents, it.descontoCents), d.moeda)}
           </Text>
         </View>
       ))}
-      {/* Com um item sem preço, `totalCents` soma só os outros: imprimi-lo seria um total falso. */}
       <Text style={[styles.total, accent ? { color: accent } : {}]}>
-        Total: {d.itens.some((it) => it.precoUnitarioCents === null) ? PRECO_A_DEFINIR : formatarMoeda(d.totalCents, d.moeda)}
+        {t("Total")}: {semPreco ? t(A_DEFINIR) : valorDoDocumento(d.totalCents, d.moeda)}
       </Text>
+      {d.moeda === "UAH" ? <FechoEmHryvnia d={d} semPreco={semPreco} t={t} /> : null}
     </View>
   );
 }
 
 function DocumentoPdfDoc({ d }: { d: DocumentoPdfInput }): React.ReactElement {
   const accent = d.marca.accent_hex ?? undefined;
+  const idioma = d.idioma ?? IDIOMA_PADRAO;
+  const t = (texto: string) => traduzir(texto, idioma);
   return (
     <Document>
       <Page size="A4" style={styles.page}>
@@ -147,10 +194,10 @@ function DocumentoPdfDoc({ d }: { d: DocumentoPdfInput }): React.ReactElement {
           <View>
             <Text style={[styles.titulo, accent ? { color: accent } : {}]}>{d.titulo}</Text>
             {d.previa ? (
-              <Text>Prévia — sem número</Text>
+              <Text>{t("Prévia — sem número")}</Text>
             ) : d.numero !== null && d.ano !== null ? (
               <Text>
-                Proposta {String(d.numero).padStart(4, "0")}/{d.ano}
+                {preencher(t("Proposta {numero}"), { numero: `${String(d.numero).padStart(4, "0")}/${d.ano}` })}
                 {d.versao > 1 ? ` — v${d.versao}` : ""}
               </Text>
             ) : null}
@@ -162,7 +209,7 @@ function DocumentoPdfDoc({ d }: { d: DocumentoPdfInput }): React.ReactElement {
           ) : null}
         </View>
 
-        <Text>Para: {d.destinatario.nome}</Text>
+        <Text>{preencher(t("Para: {nome}"), { nome: d.destinatario.nome })}</Text>
 
         {blocosDoDocumento(d.secoes).map((bloco, i) =>
           bloco.tipo === "itens" ? (
@@ -175,7 +222,13 @@ function DocumentoPdfDoc({ d }: { d: DocumentoPdfInput }): React.ReactElement {
           ),
         )}
 
-        {d.validUntil ? <Text style={{ marginTop: 12 }}>Válida até {d.validUntil}</Text> : null}
+        {d.validUntil ? (
+          <Text style={{ marginTop: 12 }}>
+            {preencher(t("Válida até {data}"), {
+              data: diaMesAno(d.validUntil, tagDeIdioma(idioma)) ?? d.validUntil,
+            })}
+          </Text>
+        ) : null}
         {d.condicoes ? (
           <View style={{ marginTop: 8 }}>
             <TextoDoDocumento texto={d.condicoes} />
@@ -186,7 +239,10 @@ function DocumentoPdfDoc({ d }: { d: DocumentoPdfInput }): React.ReactElement {
           style={styles.footer}
           fixed
           render={({ pageNumber, totalPages }) =>
-            `${d.marca.app_name ?? "Proposta comercial"} — página ${pageNumber} de ${totalPages}`
+            `${d.marca.app_name ?? t("Proposta comercial")} — ${preencher(t("página {atual} de {total}"), {
+              atual: pageNumber,
+              total: totalPages,
+            })}`
           }
         />
       </Page>

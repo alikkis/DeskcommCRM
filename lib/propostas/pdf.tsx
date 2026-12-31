@@ -1,10 +1,12 @@
 import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import React from "react";
 
+import { FONTE_DO_PDF } from "@/lib/pdf/fonte";
+
 import { formatarMoeda } from "./moeda";
 
 const styles = StyleSheet.create({
-  page: { padding: 32, fontSize: 10 },
+  page: { fontFamily: FONTE_DO_PDF, padding: 32, fontSize: 10 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 16 },
   logo: { width: 96, height: 40, objectFit: "contain" },
   titulo: { fontSize: 16, fontWeight: 700 },
