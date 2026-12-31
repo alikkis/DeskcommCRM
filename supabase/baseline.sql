@@ -99374,8 +99374,8 @@ update public.orders
  where is_anonymized
    and (tracking_code is not null or payload ? 'tracking_code' or payload ? 'tracking_url');
 
--- ---- conector do WooCommerce (migration 9849) ----
--- Espelho de supabase/migrations/20261230150000_9849_conector_woocommerce.sql. As listas de
+-- ---- conector do WooCommerce (migration 9851) ----
+-- Espelho de supabase/migrations/20261231093000_9851_conector_woocommerce.sql. As listas de
 -- provedor moram nos blocos únicos (9714 e 0151), que já carregam 'woocommerce' (regra da #159).
 create unique index if not exists uniq_webhook_events_log_woocommerce
   on public.webhook_events_log (organization_id, external_id)
