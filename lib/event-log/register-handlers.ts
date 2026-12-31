@@ -13,6 +13,7 @@ import { aiHandoffFromSentimentHandler } from "@/workers/ai-handoff-from-sentime
 import { ragIndexerHandler } from "@/workers/rag-indexer.handler";
 import { lojaIntegradaOrderHandler } from "@/workers/loja-integrada-order.handler";
 import { nuvemshopOrderHandler } from "@/workers/nuvemshop-order.handler";
+import { woocommerceOrderHandler } from "@/workers/woocommerce-order.handler";
 import { yampiOrderHandler } from "@/workers/yampi-order.handler";
 import { lgpdExportHandler } from "@/workers/lgpd-export-worker.handler";
 import { lgpdRedactHandler } from "@/workers/lgpd-redact-worker.handler";
@@ -72,6 +73,7 @@ export function ensureHandlersRegistered(): void {
   // `orders`. Escrita curta no banco, antes do indexador e de qualquer rede de
   // terceiro.
   registerHandler(lojaIntegradaOrderHandler);
+  registerHandler(woocommerceOrderHandler);
   registerHandler(lgpdExportHandler);
   registerHandler(lgpdRedactHandler);
   registerHandler(automationRulesHandler);

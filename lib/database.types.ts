@@ -18222,6 +18222,20 @@ export type Database = {
       };
       fn_wake_channel_routing: { Args: { p_channel?: string; p_org: string }; Returns: undefined };
       midpoint: { Args: { p_next: number; p_prev: number }; Returns: number };
+      fn_woocommerce_gravar_pedido: {
+        Args: {
+          p_contato: string | null;
+          p_email: string | null;
+          p_external_id: string;
+          p_gatilhos: Json | null;
+          p_operacional: Json;
+          p_org: string;
+          p_pessoal: Json | null;
+          p_referencia: string | null;
+          p_telefone: string | null;
+        };
+        Returns: Json;
+      };
       fn_yampi_gravar_pedido: {
         Args: {
           p_contato: string | null;

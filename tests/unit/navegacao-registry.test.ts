@@ -208,6 +208,8 @@ describe("hubSections", () => {
       // #5315: a conexão da Loja Integrada. Também só com o módulo ligado, e
       // também sem linha própria no sidebar — a porta é o hub e o ⌘K.
       "/app/integrations/loja-integrada",
+      // Conector do WooCommerce: só com o módulo ligado, porta pelo hub e ⌘K.
+      "/app/integrations/woocommerce",
       "/app/cadencias",
       // Hotelaria T7: o painel do dia; T6: os hotéis da rede. Só com o módulo instalado e ligado na empresa.
       "/app/hotelaria",

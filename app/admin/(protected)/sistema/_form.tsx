@@ -475,6 +475,13 @@ export const MODULOS_NA_TELA: ReadonlyArray<{
     painelEm: "/app/connections",
   },
   {
+    modulo: "woocommerce",
+    id: "modulo-woocommerce",
+    rotulo: "WooCommerce",
+    descricao:
+      "Ligado, libera a tela de conexão do WooCommerce, o receptor de webhooks e os gatilhos de pedido criado, pago, pagamento recusado e rastreio nas automações. Desligado, a tela e os gatilhos somem e o receptor recusa os avisos com 404.",
+  },
+  {
     modulo: "yampi",
     id: "modulo-yampi",
     rotulo: "Conector nativo Yampi",

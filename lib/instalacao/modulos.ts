@@ -118,6 +118,9 @@ export const MODULOS_OPCIONAIS = [
   "loja_integrada",
   "canal_sms",
   "yampi",
+  // Conector do WooCommerce: pedidos da loja viram pedidos no CRM. Desligado de
+  // fábrica, como os outros conectores.
+  "woocommerce",
   "amigo",
   "feegow",
   // Migration 9636: hotéis, resorts e pousadas. Módulo de TABELA — as três
@@ -172,6 +175,7 @@ export const MODULOS_OPCIONAIS_POR_FLAG = [
   "loja_integrada",
   "canal_sms",
   "yampi",
+  "woocommerce",
 ] as const satisfies readonly ModuloOpcional[];
 
 /**
@@ -353,6 +357,7 @@ export const CHAVE_DO_MODULO: Record<(typeof MODULOS_OPCIONAIS_POR_FLAG)[number]
   // atendendo até a empresa desconectá-lo.
   canal_sms: "MODULO_CANAL_SMS",
   yampi: "MODULO_YAMPI",
+  woocommerce: "MODULO_WOOCOMMERCE",
 };
 
 const LIGADO = "ligado";
