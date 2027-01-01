@@ -1146,6 +1146,13 @@ const DADO_DO_OPERADOR_CONGELADO: { arquivo: string; expressao: string; motivo: 
     expressao: "section",
     motivo: "seção devolvida por hubSections (linha 84): conjunto fechado do registro de navegação",
   },
+  {
+    arquivo: "lib/leads/razao-legivel.ts",
+    expressao: "texto",
+    motivo:
+      "parâmetro de `frase`: o pedaço do motivo que pode ser item de lista do produto (motivo de perda, " +
+      "recusa do follow-up). Anotação e título de tarefa não passam por aqui",
+  },
 ];
 
 function ehDadoCongelado(sitio: SitioDeDadoDeOperador): boolean {
@@ -1586,12 +1593,6 @@ const CHAVE_DE_RUNTIME_CONGELADA: { arquivo: string; expressao: string; motivo: 
       "chamada aparece nas linhas 25 e 35",
   },
   {
-    arquivo: "components/contacts/TimelineView.tsx",
-    expressao: "reasonTrim",
-    motivo:
-      "it.reason vindo do payload da linha do tempo (linha 114): dado gravado, não frase de tela",
-  },
-  {
     arquivo: "components/inbox/MessageBubble.tsx",
     expressao: "senderLabel",
     motivo:
@@ -1620,6 +1621,20 @@ const CHAVE_DE_RUNTIME_CONGELADA: { arquivo: string; expressao: string; motivo: 
       "components/shell/CommandPalette.tsx quando o miolo da paleta foi extraído para cá — é o MESMO " +
       "sítio (rótulo de grupo resolvido por mapa), agora compartilhado com a busca do painel do " +
       "administrador. Não é chamada nova: o total congelado segue igual",
+  },
+  {
+    arquivo: "lib/leads/razao-legivel.ts",
+    expressao: "texto",
+    motivo:
+      "o motivo gravado da atividade, que pode ser frase fixa do produto. É o sítio `reasonTrim` de " +
+      "components/contacts/TimelineView.tsx, que mudou para cá e passou a servir as três telas",
+  },
+  {
+    arquivo: "lib/leads/razao-legivel.ts",
+    expressao: "molde",
+    motivo:
+      "item de MOLDES_DA_RAZAO: lista fechada de literais, percorrida em laço. Cada molde tem a " +
+      "tradução cobrada em tests/unit/linha-do-tempo-traduz-o-motivo.test.ts",
   },
 ];
 

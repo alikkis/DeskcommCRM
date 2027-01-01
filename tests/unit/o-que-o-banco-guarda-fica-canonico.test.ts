@@ -184,6 +184,14 @@ describe("a intenção do #600 sobrevive: quem lê em espanhol vê espanhol", ()
         const arg = no.arguments[0];
         if (arg && /reason/i.test(arg.getText(fonte))) traduzReason = true;
       }
+      // `razaoLegivel(tipo, reason, t)` é a tradução na leitura que também alcança
+      // a frase com dado no meio (`lib/leads/razao-legivel.ts`). Sem o `t`, não conta.
+      if (ts.isCallExpression(no) && nomeDaChamada(no) === "razaoLegivel") {
+        const [, motivo, tradutor] = no.arguments;
+        if (motivo && /reason/i.test(motivo.getText(fonte)) && tradutor?.getText(fonte) === "t") {
+          traduzReason = true;
+        }
+      }
       ts.forEachChild(no, visita);
     };
     visita(fonte);

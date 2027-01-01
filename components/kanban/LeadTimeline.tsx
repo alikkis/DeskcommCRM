@@ -11,6 +11,7 @@ import {
   actorName,
   actorShape,
 } from "@/lib/leads/activity-vocabulary";
+import { razaoLegivel } from "@/lib/leads/razao-legivel";
 import { agrupaTimeline, ehBlocoColapsavel, ehBlocoDeDia } from "@/lib/leads/timeline-grouping";
 import type { TimelineItemView } from "@/lib/types/contacts";
 
@@ -85,7 +86,7 @@ function Linha({ item, aoVivo }: { item: TimelineItemView; aoVivo?: boolean }) {
               item.type === "note" && "whitespace-pre-wrap",
             )}
           >
-            {t(item.reason)}
+            {razaoLegivel(item.type, item.reason, t)}
           </p>
         )}
         <p className="mt-0.5 text-[11px] text-text-muted">
