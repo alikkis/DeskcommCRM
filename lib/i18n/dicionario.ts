@@ -9800,6 +9800,7 @@ export const DICIONARIO: Traducoes = {
   Inglês: { es: "Inglés" },
   "Inglês (EUA)": { es: "Inglés (EE. UU.)" },
   "Inglês (Reino Unido)": { es: "Inglés (Reino Unido)" },
+  Ucraniano: { es: "Ucraniano" },
   // ─── Configurações: API Tokens ───
   "Selecione ao menos um escopo.": { es: "Selecciona al menos un alcance." },
   "Criar token": { es: "Crear token" },

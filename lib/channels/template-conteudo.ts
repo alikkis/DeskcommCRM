@@ -42,6 +42,7 @@ export const IDIOMAS_DA_DEFINICAO: { codigo: string; rotulo: string }[] = [
   { codigo: "en", rotulo: "Inglês" },
   { codigo: "en_US", rotulo: "Inglês (EUA)" },
   { codigo: "en_GB", rotulo: "Inglês (Reino Unido)" },
+  { codigo: "uk", rotulo: "Ucraniano" },
 ];
 
 /**
